@@ -129,7 +129,7 @@ def _compress_input(
 
 def _model_input_data(instructions: str | None, input_items: list[Any]) -> Any:
     try:
-        from agents.run import ModelInputData
+        from agents.run_config import ModelInputData
 
         return ModelInputData(input=input_items, instructions=instructions)
     except Exception:
@@ -147,8 +147,9 @@ def build_call_model_input_filter(
 
     async def filter_fn(data: Any) -> Any:
         state.call_index += 1
-        instructions = getattr(data, "instructions", None)
-        input_items = list(getattr(data, "input", []) or [])
+        model_data = getattr(data, "model_data", data)
+        instructions = getattr(model_data, "instructions", None)
+        input_items = list(getattr(model_data, "input", []) or [])
         original_tokens = estimate_tokens({"instructions": instructions, "input": input_items}, model=state.model)
 
         if state.mode == "identity" or state.policy is None:
