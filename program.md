@@ -121,6 +121,29 @@ Repeat:
 
 Do not commit a candidate change before evaluation unless you need a temporary checkpoint for a long run. Commit only retained skill changes.
 
+## Comparison Command
+
+After every candidate skill run, compare it against the best retained valid job:
+
+```bash
+python scripts/compare_results.py jobs/<candidate-job> --best jobs/<best-job>
+```
+
+`<candidate-job>` is the current skill-mode run. `<best-job>` is the best retained run on the same benchmark and split, usually the identity baseline at the beginning and later the best kept skill run.
+
+Read the JSON output:
+
+- `score`: average verifier reward.
+- `passed`: passed/total task count.
+- `task_input_tokens`: task-agent input tokens after compression.
+- `original_input_tokens`: estimated input tokens before compression.
+- `saved_input_tokens`: input tokens saved by compression.
+- `compressor_tokens`: compressor overhead.
+- `fallback_rate`: fraction of model calls that fell back to identity.
+- `status`: automatic `keep` or `discard` decision.
+
+Use `status` as the primary keep/discard signal only if the run satisfies the Valid Run Definition. If the run has stale job artifacts, missing rewards, missing ledgers, unexpected exceptions, Docker/Harbor/API failures, or the wrong task count, do not keep or discard from compare output. Rerun with a clean unique job.
+
 ## Keep / Discard Rules
 
 Primary constraint: success rate must not drop meaningfully.
