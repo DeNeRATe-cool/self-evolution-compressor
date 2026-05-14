@@ -1,0 +1,4 @@
+display_name: SpreadsheetBench Context Compressor
+short_description: Preserve spreadsheet constraints while compressing large workbook histories.
+default_prompt: Use this skill to compress SpreadsheetBench task-agent history without losing workbook paths, answer ranges, formulas, or verifier feedback.
+

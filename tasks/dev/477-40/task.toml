@@ -1,0 +1,7 @@
+[metadata]
+name = "477-40"
+description = "SpreadsheetBench task 477-40"
+
+[timeouts]
+task_timeout = 600
+verifier_timeout = 180

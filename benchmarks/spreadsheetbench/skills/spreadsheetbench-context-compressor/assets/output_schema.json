@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "required": ["kept_item_ids", "dropped_item_ids", "summary_items", "rationale"],
+  "properties": {
+    "kept_item_ids": {"type": "array", "items": {"type": "string"}},
+    "dropped_item_ids": {"type": "array", "items": {"type": "string"}},
+    "summary_items": {"type": "array", "items": {"type": "object"}},
+    "rationale": {"type": "string"}
+  }
+}
+
