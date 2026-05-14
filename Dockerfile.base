@@ -1,16 +1,12 @@
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
-
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates git && \
-    rm -rf /var/lib/apt/lists/*
+FROM python:3.12-slim-bookworm
 
 WORKDIR /app
 
-COPY pyproject.toml ./
-RUN uv pip install --system .
-
 COPY agent.py ./
 COPY context_compression/ ./context_compression/
+COPY pyproject.toml ./
+
+RUN python -m pip install --no-cache-dir .
 
 RUN ln -sf $(which python3) /usr/local/bin/python
 RUN mkdir -p /logs /app/output
