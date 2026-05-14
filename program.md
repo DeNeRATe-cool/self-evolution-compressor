@@ -61,21 +61,57 @@ Before the first experiment on a benchmark branch:
 
 The first run must always be identity baseline. Do not optimize before recording it.
 
-## Planning And Exploration Budget
+## NO PLAN MODE
 
-Do not enter a separate plan-only workflow unless the human explicitly asks for a plan. The default behavior is to run the experiment loop directly: inspect minimal context, validate, run a baseline or candidate job, analyze artifacts, then edit the skill package.
+Do NOT enter plan-only mode unless the human explicitly asks for a plan.
 
-Before an identity baseline exists:
+Do NOT spawn a planning sub-agent to design the skill.
 
-- read `program.md`, the benchmark `experiment_prompt.md`, local command notes, and the target skill package.
-- read fixed harness files only as needed to understand the compression contract.
-- read at most one smoke task instruction and verifier to confirm task shape.
-- do not read candidate passages, workbook contents, train/dev tasks, or large benchmark samples.
-- do not propose skill changes from static task inspection.
+Do NOT stop at a plan. Run the experiment loop.
 
-After runs exist, use Harbor artifacts as the main evidence source. Read task data only for failed or regressed samples, and only when `trajectory.json`, verifier output, or compression traces are insufficient to explain the failure.
+Default behavior:
 
-Never bulk-read benchmark task directories to design the skill. Large task-data reads waste context, increase overfitting risk, and bypass the intended self-evolution signal.
+1. inspect minimal allowed context.
+2. validate the skill.
+3. establish or read the baseline.
+4. run a candidate job.
+5. analyze artifacts.
+6. edit the skill package.
+7. keep or discard.
+
+## Reading Policy
+
+Read these files at startup:
+
+- `program.md`
+- `benchmarks/<benchmark>/experiment_prompt.md`
+- `benchmarks/<benchmark>/local_experiment_commands.md`
+- the active skill package under `benchmarks/<benchmark>/skills/<skill-name>/`
+- `agent.py`, only to understand the fixed adapter and task-agent boundary
+- `context_compression/contracts.py`
+- `context_compression/skill_compiler.py`
+- `context_compression/runtime_filter.py`
+- `scripts/validate_skill.py`
+- `scripts/run_skill_script_smoke.py`
+- `scripts/run_benchmark.py`
+- `scripts/compare_results.py`
+
+Before an identity baseline exists, you may read at most one smoke task `instruction.md`, one smoke task `task.toml`, and one smoke task verifier file to confirm task shape.
+
+Do NOT read before a baseline:
+
+- candidate passages
+- workbook contents
+- `expected.json` answers
+- train or dev task samples
+- large benchmark data files
+- full task directories
+
+After runs exist, read Harbor artifacts first. Task data may be read only for failed or regressed samples, and only when `trajectory.json`, verifier output, compression traces, and token ledgers are insufficient to explain the failure.
+
+Even after runs exist, do NOT read answer keys or `expected.json` to design skill behavior. Read them only for verifier or task-generation infrastructure debugging, and never encode their contents into the skill package.
+
+Do NOT bulk-read benchmark task directories. Do NOT design skill changes from static sample inspection. The self-evolution signal is the run artifact, not the benchmark answer key.
 
 ## Job Hygiene
 
@@ -243,24 +279,21 @@ Use this test: if the exact failed sample disappeared, would the skill change st
 
 Use `MAX_TURNS=8` for smoke unless you are deliberately testing long-horizon behavior. Increase turn limits only after the environment and hook are known to work.
 
-Stop and report instead of continuing if:
+## NEVER STOP
+
+Once the experiment loop begins, do NOT stop to ask whether you should continue.
+
+Do NOT pause at a good stopping point. Do NOT stop after one run. Do NOT ask whether to run another experiment.
+
+You are autonomous. Keep running the loop, keep learning from each run, and keep improving the active skill package until the human explicitly interrupts you.
+
+Stop only if:
 
 - API credentials or base URL are missing or failing.
 - Harbor or Docker cannot run tasks.
 - fixed harness code appears to be the root cause.
 - the only possible fix would modify files outside the active skill package.
 - the run is stuck in repeated tool calls or produces no new information for a long time.
+- the human explicitly gives a budget, time, or iteration limit and that limit is reached.
 
-## Autonomous Loop
-
-Once a valid baseline exists and the experiment loop begins, do not stop after a single iteration just because one run finished.
-
-Continue iterating without asking whether to proceed while all of these are true:
-
-- the human has not interrupted you.
-- the next action stays inside the active skill package.
-- infrastructure is healthy.
-- token/time budget remains reasonable.
-- each iteration is based on concrete run evidence.
-
-Do not ask the human whether to run the next experiment. Run it, analyze it, keep or discard it, and continue.
+When you stop for one of these reasons, report the blocker and the exact evidence.
