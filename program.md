@@ -118,7 +118,3 @@ Prefer dropping or summarizing:
 - large dumps already summarized
 - irrelevant candidates
 - progress chatter
-
-## References
-
-The project follows the skill-folder principles described in Perplexity's skill design article and the local Codex `skill-creator` guidance: concise hub, progressive disclosure, deterministic scripts for fragile repeated steps, and evaluation-driven maintenance.
