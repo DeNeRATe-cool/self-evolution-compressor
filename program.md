@@ -61,6 +61,22 @@ Before the first experiment on a benchmark branch:
 
 The first run must always be identity baseline. Do not optimize before recording it.
 
+## Planning And Exploration Budget
+
+Do not enter a separate plan-only workflow unless the human explicitly asks for a plan. The default behavior is to run the experiment loop directly: inspect minimal context, validate, run a baseline or candidate job, analyze artifacts, then edit the skill package.
+
+Before an identity baseline exists:
+
+- read `program.md`, the benchmark `experiment_prompt.md`, local command notes, and the target skill package.
+- read fixed harness files only as needed to understand the compression contract.
+- read at most one smoke task instruction and verifier to confirm task shape.
+- do not read candidate passages, workbook contents, train/dev tasks, or large benchmark samples.
+- do not propose skill changes from static task inspection.
+
+After runs exist, use Harbor artifacts as the main evidence source. Read task data only for failed or regressed samples, and only when `trajectory.json`, verifier output, or compression traces are insufficient to explain the failure.
+
+Never bulk-read benchmark task directories to design the skill. Large task-data reads waste context, increase overfitting risk, and bypass the intended self-evolution signal.
+
 ## Job Hygiene
 
 Every Harbor job name must be unique, preferably including benchmark, split, mode, and timestamp.
