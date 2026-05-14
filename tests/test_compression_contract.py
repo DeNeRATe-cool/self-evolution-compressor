@@ -20,6 +20,14 @@ class CompressionContractTests(unittest.TestCase):
         output = result["input"] if isinstance(result, dict) else result.input
         self.assertEqual(output, data.input)
 
+    def test_identity_filter_reads_call_model_data_payload(self) -> None:
+        model_data = SimpleNamespace(instructions="system", input=[{"role": "user", "content": "hello"}])
+        data = SimpleNamespace(model_data=model_data, agent=None, context=None)
+        filter_fn = build_call_model_input_filter(None, mode="identity")
+        result = asyncio.run(filter_fn(data))
+        output = result["input"] if isinstance(result, dict) else result.input
+        self.assertEqual(output, model_data.input)
+
     def test_skill_filter_writes_ledger(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             writer = TraceWriter(tmp)
