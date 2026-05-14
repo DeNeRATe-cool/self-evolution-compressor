@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-from compression.script_runner import SkillScriptError, run_skill_script
+from context_compression.script_runner import SkillScriptError, run_skill_script
 
 
 def main() -> int:
@@ -30,4 +30,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

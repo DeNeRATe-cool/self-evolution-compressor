@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-from compression.skill_loader import SkillValidationError, load_skill_package
+from context_compression.skill_loader import SkillValidationError, load_skill_package
 
 
 def main() -> int:
@@ -23,4 +23,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

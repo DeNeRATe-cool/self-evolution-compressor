@@ -23,7 +23,7 @@ Only modify the active benchmark skill package:
 Do not modify:
 
 - `agent.py`
-- `compression/`
+- `context_compression/`
 - `scripts/`
 - `Dockerfile.base`
 - `pyproject.toml`
@@ -122,4 +122,3 @@ Prefer dropping or summarizing:
 ## References
 
 The project follows the skill-folder principles described in Perplexity's skill design article and the local Codex `skill-creator` guidance: concise hub, progressive disclosure, deterministic scripts for fragile repeated steps, and evaluation-driven maintenance.
-

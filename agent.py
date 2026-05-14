@@ -11,8 +11,8 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from compression import build_call_model_input_filter, compile_skill_package
-from compression.trace import TraceWriter
+from context_compression import build_call_model_input_filter, compile_skill_package
+from context_compression.trace import TraceWriter
 
 try:
     from openai import AsyncOpenAI
@@ -263,4 +263,3 @@ class AutoAgent(BaseAgent):
 
 
 __all__ = ["AutoAgent"]
-

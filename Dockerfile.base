@@ -10,8 +10,7 @@ COPY pyproject.toml ./
 RUN uv pip install --system .
 
 COPY agent.py ./
-COPY compression/ ./compression/
+COPY context_compression/ ./context_compression/
 
 RUN ln -sf $(which python3) /usr/local/bin/python
 RUN mkdir -p /logs /app/output
-

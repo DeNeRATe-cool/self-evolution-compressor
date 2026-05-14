@@ -6,10 +6,10 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from compression.contracts import CompiledCompressionPolicy
-from compression.runtime_filter import build_call_model_input_filter
-from compression.skill_loader import load_skill_package
-from compression.trace import TraceWriter
+from context_compression.contracts import CompiledCompressionPolicy
+from context_compression.runtime_filter import build_call_model_input_filter
+from context_compression.skill_loader import load_skill_package
+from context_compression.trace import TraceWriter
 
 
 class CompressionContractTests(unittest.TestCase):
