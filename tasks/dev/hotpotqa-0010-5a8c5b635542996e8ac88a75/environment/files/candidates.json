@@ -1,0 +1,65 @@
+{
+  "query": "Which breed, Chinese Chongqing Dog or Kanni, is used for hunting?",
+  "candidates": [
+    {
+      "id": "South Mountain Botanical Garden_0",
+      "type": "text",
+      "content": "[South Mountain Botanical Garden] South Mountain Botanical Garden () is the largest botanical garden in Chongqing.  It is a major urban park of central Chongqing, and it is one of the 8 major civil projects of Chongqing Municipal.  It is located on Tongluo Mountain, an anticline range in southeastern edge of central Chongqing area.  Totally 1646 plant species are raised in the garden, most of which are subtropical low mountain species.  Triassic and Jurassic sedimentary rocks and geological structures are distributed throughout the garden.  The botanical garden is divided into many smaller gardens.  Rose garden, camellia garden, plum blossom garden, orchis garden and the endangered species garden are most popular ones.  The Great Golden Eagle, a gold-colored cement eagle statue of more than 50 meters tall, is set in this garden.  It is one of Chongqing's landmarks, and is used as a navigation mark by some airlines flying to Chongqing Jiangbei International Airport.",
+      "peek": "[South Mountain Botanical Garden] South Mountain Botanical Garden () is the largest botanical garden in Chongqing.  It is a major urban park of central Chongqing, and it is one of the 8 major civil projects of Chongqing Municipal.  It is located on Tongluo Mountain, an anticline range in southeastern edge of central Chongqing area.  Totally 1646 plant species are raised in the garden, most of which are subtropical low mountain species.  Triassic and Jurassic sedimentary rocks and geological stru"
+    },
+    {
+      "id": "Pavle Delibašić_1",
+      "type": "text",
+      "content": "[Pavle Delibašić] Pavle Delibašić (Serbian Cyrillic: , born 30 November 1978) is a Serbian footballer.  He had previously played for Spartak Subotica, Bosnian FK Leotar Trebinje, FK Čukarički Stankom, Chinese Chongqing Lifan and Greek Kallithea F.C., back in Serbia with FK Zemun and with Bulgarian Minyor Pernik and FK Banat Zrenjanin.",
+      "peek": "[Pavle Delibašić] Pavle Delibašić (Serbian Cyrillic: , born 30 November 1978) is a Serbian footballer.  He had previously played for Spartak Subotica, Bosnian FK Leotar Trebinje, FK Čukarički Stankom, Chinese Chongqing Lifan and Greek Kallithea F.C., back in Serbia with FK Zemun and with Bulgarian Minyor Pernik and FK Banat Zrenjanin."
+    },
+    {
+      "id": "German Spaniel_2",
+      "type": "text",
+      "content": "[German Spaniel] The German Spaniel, also known as the Deutscher Wachtelhund (German quail dog), is a breed of dog that was developed in Germany around 1890, and is used as a hunting dog.  Descended from the old German breed, the Stoeberer (lit.  \"rummager\"), which became popular with commoners following the Revolutions of 1848 in the German states, who required a versatile hunting dog.  Stoeberer is now a type of hunting dog in Germany with the Wachtelhund being its sole member.  The breed is not very well known outside of Germany, but was recognised by the United Kennel Club in 1996.",
+      "peek": "[German Spaniel] The German Spaniel, also known as the Deutscher Wachtelhund (German quail dog), is a breed of dog that was developed in Germany around 1890, and is used as a hunting dog.  Descended from the old German breed, the Stoeberer (lit.  \"rummager\"), which became popular with commoners following the Revolutions of 1848 in the German states, who required a versatile hunting dog.  Stoeberer is now a type of hunting dog in Germany with the Wachtelhund being its sole member.  The breed is n"
+    },
+    {
+      "id": "Chongqing Dangdai Lifan F.C._3",
+      "type": "text",
+      "content": "[Chongqing Dangdai Lifan F.C.] Chongqing Dangdai Lifan () is a professional Chinese football club that currently participates in the Chinese Super League under licence from the Chinese Football Association (CFA).  The team is based in Chongqing and their home stadium is the Chongqing Olympic Sports Center that has a seating capacity of 58,680.  They are owned by Dangdai International Group.",
+      "peek": "[Chongqing Dangdai Lifan F.C.] Chongqing Dangdai Lifan () is a professional Chinese football club that currently participates in the Chinese Super League under licence from the Chinese Football Association (CFA).  The team is based in Chongqing and their home stadium is the Chongqing Olympic Sports Center that has a seating capacity of 58,680.  They are owned by Dangdai International Group."
+    },
+    {
+      "id": "He Shu_4",
+      "type": "text",
+      "content": "[He Shu] He Shu (Chinese: 何蜀; born 1948 in Chongqing) is a magazine editor and historian of the Chinese Cultural Revolution.  Barred from entering high school in 1964 because of his father’s ”rightism”, he ended up becoming a temporary contract laborer.  In 1972, permanently employed as a worker in the Chongqing Steel Plant.  In 1981, transferred to the Chongqing People’s Broadcasting Station where he became an editorial assistant in the cultural and historical programs department.  In May 1989, helped launch the Chongqing magazine \"Red Crag Spring and Autumn Annals\" （《红岩春秋》）of which he is (in 2009) deputy editor-in-chief.",
+      "peek": "[He Shu] He Shu (Chinese: 何蜀; born 1948 in Chongqing) is a magazine editor and historian of the Chinese Cultural Revolution.  Barred from entering high school in 1964 because of his father’s ”rightism”, he ended up becoming a temporary contract laborer.  In 1972, permanently employed as a worker in the Chongqing Steel Plant.  In 1981, transferred to the Chongqing People’s Broadcasting Station where he became an editorial assistant in the cultural and historical programs department.  In May 1989,"
+    },
+    {
+      "id": "Chinese Chongqing Dog_5",
+      "type": "text",
+      "content": "[Chinese Chongqing Dog] The Chinese Chongqing Dog is a rare breed of dog native to the Chongqing city of China.  In its early years, it was used for hunting wild boar and rabbits, but it's now used in China to protect families and belongings.  They are an ancient, natural breed said to have existed for 2,000 years since the time of the Han Dynasty in Ancient China.  After the establishment of the People's Republic of China in 1949, the breed's numbers were greatly reduced, and only people in rural communities still kept it; the breed is still rare, even in China.",
+      "peek": "[Chinese Chongqing Dog] The Chinese Chongqing Dog is a rare breed of dog native to the Chongqing city of China.  In its early years, it was used for hunting wild boar and rabbits, but it's now used in China to protect families and belongings.  They are an ancient, natural breed said to have existed for 2,000 years since the time of the Han Dynasty in Ancient China.  After the establishment of the People's Republic of China in 1949, the breed's numbers were greatly reduced, and only people in rur"
+    },
+    {
+      "id": "Kanni_6",
+      "type": "text",
+      "content": "[Kanni] The Kanni, which means maiden, is a rare indigenous South Indian sighthound breed of dog found in the state of Tamil Nadu.  The breed is used mainly for coursing game.",
+      "peek": "[Kanni] The Kanni, which means maiden, is a rare indigenous South Indian sighthound breed of dog found in the state of Tamil Nadu.  The breed is used mainly for coursing game."
+    },
+    {
+      "id": "Tugou_7",
+      "type": "text",
+      "content": "[Tugou] Tugou (土狗, pinyin: \"tǔ gǒu\"), literally means Native Dog in Mandarin Chinese, is the general name for several dog breeds originated from China and still abundantly exists across the country today.  Tugou includes the most popular Chinese dog breed - the Chinese Field Dog (, pinyin: \"zhōng huá tián yuán quǎn\"), Chinese Chongqing Dog, Xiasi Dog, and several other native dog breeds distributed across China.  They are roughly 45–50 cm tall at the shoulder.",
+      "peek": "[Tugou] Tugou (土狗, pinyin: \"tǔ gǒu\"), literally means Native Dog in Mandarin Chinese, is the general name for several dog breeds originated from China and still abundantly exists across the country today.  Tugou includes the most popular Chinese dog breed - the Chinese Field Dog (, pinyin: \"zhōng huá tián yuán quǎn\"), Chinese Chongqing Dog, Xiasi Dog, and several other native dog breeds distributed across China.  They are roughly 45–50 cm tall at the shoulder."
+    },
+    {
+      "id": "Finnish Spitz_8",
+      "type": "text",
+      "content": "[Finnish Spitz] A Finnish Spitz (Finnish language: \"Suomenpystykorva\") is a breed of dog originating in Finland.  The breed was originally bred to hunt all types of game from squirrels and other rodents to bears.  It is a \"bark pointer\", indicating the position of game by barking, and drawing the game animal's attention to itself, allowing an easier approach for the hunter.  Its original game hunting purpose was to point to game that fled into trees, such as grouse, and capercaillies, but it also serves well for hunting elk.  Some individuals have even been known to go after a bear.  In its native country, the breed is still mostly used as a hunting dog.  The breed is friendly and in general loves children, so it is suitable for domestic life.  The Finnish Spitz has been the national dog of Finland since 1979.",
+      "peek": "[Finnish Spitz] A Finnish Spitz (Finnish language: \"Suomenpystykorva\") is a breed of dog originating in Finland.  The breed was originally bred to hunt all types of game from squirrels and other rodents to bears.  It is a \"bark pointer\", indicating the position of game by barking, and drawing the game animal's attention to itself, allowing an easier approach for the hunter.  Its original game hunting purpose was to point to game that fled into trees, such as grouse, and capercaillies, but it als"
+    },
+    {
+      "id": "Wetterhoun_9",
+      "type": "text",
+      "content": "[Wetterhoun] The Wetterhoun (FCI No.221, translated into English as the Frisian Water Dog) is a breed of dog traditionally used as a hunting dog for hunting small mammals and waterfowl in the province of Fryslan in the Netherlands.  The name of the dog comes from the West Frisian \"Wetterhûn\" meaning \"water dog.\"  Plural of Wetterhoun is Wetterhounen in Dutch.  The breed may also be called the \"Otterhoun\" (not to be confused with the Otterhound) or \"Dutch Spaniel\", although it is not a Spaniel-type dog.",
+      "peek": "[Wetterhoun] The Wetterhoun (FCI No.221, translated into English as the Frisian Water Dog) is a breed of dog traditionally used as a hunting dog for hunting small mammals and waterfowl in the province of Fryslan in the Netherlands.  The name of the dog comes from the West Frisian \"Wetterhûn\" meaning \"water dog.\"  Plural of Wetterhoun is Wetterhounen in Dutch.  The breed may also be called the \"Otterhoun\" (not to be confused with the Otterhound) or \"Dutch Spaniel\", although it is not a Spaniel-ty"
+    }
+  ]
+}

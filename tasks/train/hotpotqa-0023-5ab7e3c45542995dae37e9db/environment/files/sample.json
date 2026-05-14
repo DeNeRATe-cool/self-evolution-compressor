@@ -1,0 +1,81 @@
+{
+  "id": "5ab7e3c45542995dae37e9db",
+  "sample_id": "5ab7e3c45542995dae37e9db",
+  "query": "Marine Air Control Group 48 is stationed at Naval Station Great Lakes which located where?",
+  "answer": "Lake County, Illinois",
+  "candidates": [
+    {
+      "id": "HML-776_0",
+      "type": "text",
+      "content": "[HML-776] Marine Light Helicopter Squadron 776 (HMM-776) was a reserve helicopter squadron of the United States Marine Corps.  The squadron was based at Naval Air Station Glenview, Illinois and fell under Marine Air Control Group 48 and the 4th Marine Aircraft Wing.  HML-776 was deactivated on July 1, 1994.",
+      "peek": "[HML-776] Marine Light Helicopter Squadron 776 (HMM-776) was a reserve helicopter squadron of the United States Marine Corps.  The squadron was based at Naval Air Station Glenview, Illinois and fell under Marine Air Control Group 48 and the 4th Marine Aircraft Wing.  HML-776 was deactivated on July 1, 1994."
+    },
+    {
+      "id": "Marine Tactical Air Command Squadron 48_1",
+      "type": "text",
+      "content": "[Marine Tactical Air Command Squadron 48] Marine Tactical Air Command Squadron 48 (MTACS-48) is a reserve aviation command and control unit of the United States Marine Corps based at Naval Station Great Lakes, Illinois.  They provide the 4th Marine Aircraft Wings tactical headquarters and command other units within Marine Air Control Group 48 when deployed.",
+      "peek": "[Marine Tactical Air Command Squadron 48] Marine Tactical Air Command Squadron 48 (MTACS-48) is a reserve aviation command and control unit of the United States Marine Corps based at Naval Station Great Lakes, Illinois.  They provide the 4th Marine Aircraft Wings tactical headquarters and command other units within Marine Air Control Group 48 when deployed."
+    },
+    {
+      "id": "Marine Air Control Squadron 2_2",
+      "type": "text",
+      "content": "[Marine Air Control Squadron 2] Marine Air Control Squadron 2 (MACS-2) is a United States Marine Corps aviation command and control squadron.  The squadron provides aerial surveillance and air traffic control for the II Marine Expeditionary Force.  They are based at Marine Corps Air Station Cherry Point and fall under Marine Air Control Group 28 and the 2nd Marine Aircraft Wing.",
+      "peek": "[Marine Air Control Squadron 2] Marine Air Control Squadron 2 (MACS-2) is a United States Marine Corps aviation command and control squadron.  The squadron provides aerial surveillance and air traffic control for the II Marine Expeditionary Force.  They are based at Marine Corps Air Station Cherry Point and fall under Marine Air Control Group 28 and the 2nd Marine Aircraft Wing."
+    },
+    {
+      "id": "Marine Air Control Group 48_3",
+      "type": "text",
+      "content": "[Marine Air Control Group 48] Marine Air Control Group 48 (MACG-48) is a United States Marine Corps aviation command and control unit based at Naval Station Great Lakes that is currently composed of 4 squadrons that provide the 4th Marine Aircraft Wing and Marine Forces Reserve with a tactical headquarters, positive and procedural control of aircraft, air defense and aviation command and control.",
+      "peek": "[Marine Air Control Group 48] Marine Air Control Group 48 (MACG-48) is a United States Marine Corps aviation command and control unit based at Naval Station Great Lakes that is currently composed of 4 squadrons that provide the 4th Marine Aircraft Wing and Marine Forces Reserve with a tactical headquarters, positive and procedural control of aircraft, air defense and aviation command and control."
+    },
+    {
+      "id": "Marine Air Control Group 18_4",
+      "type": "text",
+      "content": "[Marine Air Control Group 18] Marine Air Control Group 18 (MACG-18) is a United States Marine Corps aviation command and control unit based at Marine Corps Air Station Futenma that is currently composed of 4 squadrons, 1 Low Altitude Air Defense Detachment and 1 HQ support detachment.  The Marine Air Control Group as a whole provide the 1st Marine Aircraft Wings tactical headquarters, positive and procedural control, air traffic control, short range air defense and air defense control to aircraft for the III Marine Expeditionary Force.",
+      "peek": "[Marine Air Control Group 18] Marine Air Control Group 18 (MACG-18) is a United States Marine Corps aviation command and control unit based at Marine Corps Air Station Futenma that is currently composed of 4 squadrons, 1 Low Altitude Air Defense Detachment and 1 HQ support detachment.  The Marine Air Control Group as a whole provide the 1st Marine Aircraft Wings tactical headquarters, positive and procedural control, air traffic control, short range air defense and air defense control to aircraf"
+    },
+    {
+      "id": "Marine Air Control Squadron 23_5",
+      "type": "text",
+      "content": "[Marine Air Control Squadron 23] Marine Air Control Squadron 23 (MACS-23) is a former reserve United States Marine Corps aviation command and control squadron.  The squadron provided aerial surveillance and air traffic control for the Marine Forces Reserve.  They were based Buckley Air Force Base, Aurora, Colorado and fell under Marine Air Control Group 48 and the 4th Marine Aircraft Wing.",
+      "peek": "[Marine Air Control Squadron 23] Marine Air Control Squadron 23 (MACS-23) is a former reserve United States Marine Corps aviation command and control squadron.  The squadron provided aerial surveillance and air traffic control for the Marine Forces Reserve.  They were based Buckley Air Force Base, Aurora, Colorado and fell under Marine Air Control Group 48 and the 4th Marine Aircraft Wing."
+    },
+    {
+      "id": "Naval Station Great Lakes_6",
+      "type": "text",
+      "content": "[Naval Station Great Lakes] Naval Station Great Lakes (NAVSTA Great Lakes) is the home of the United States Navy's only boot camp, located near North Chicago, in Lake County, Illinois.  Important tenant commands include the Recruit Training Command, Training Support Center and Navy Recruiting District Chicago.  Naval Station Great Lakes is the largest military installation in Illinois and the largest training station in the Navy.  The base has 1,153 buildings situated on 1628 acre and has 50 mi of roadway to provide access to the base's facilities.  Within the naval service, it has several different nicknames, including \"\"The Quarterdeck of the Navy\"\", or the more derogatory \"\"Great Mistakes\"\".",
+      "peek": "[Naval Station Great Lakes] Naval Station Great Lakes (NAVSTA Great Lakes) is the home of the United States Navy's only boot camp, located near North Chicago, in Lake County, Illinois.  Important tenant commands include the Recruit Training Command, Training Support Center and Navy Recruiting District Chicago.  Naval Station Great Lakes is the largest military installation in Illinois and the largest training station in the Navy.  The base has 1,153 buildings situated on 1628 acre and has 50 mi "
+    },
+    {
+      "id": "Direct Air Support Center_7",
+      "type": "text",
+      "content": "[Direct Air Support Center] The Direct Air Support Center (DASC) is the principal United States Marine Corps aviation command and control system and the air control agency responsible for the direction of air operations directly supporting ground forces.  It functions in a decentralized mode of operation, but is directly supervised by the Marine Tactical Air Command Center (TACC) or the Navy Tactical Air Control Center (NTACC).  During amphibious or expeditionary operations, the DASC is normally the first MACCS agency ashore and is usually categorized (i.e.,scheduled or on call wave) as the Ground Combat Element's (GCE's) senior Fire Support Coordination Center (FSCC).  The DASC's parent unit is the Marine Air Support Squadron (MASS) of the Marine Air Control Group (MACG).",
+      "peek": "[Direct Air Support Center] The Direct Air Support Center (DASC) is the principal United States Marine Corps aviation command and control system and the air control agency responsible for the direction of air operations directly supporting ground forces.  It functions in a decentralized mode of operation, but is directly supervised by the Marine Tactical Air Command Center (TACC) or the Navy Tactical Air Control Center (NTACC).  During amphibious or expeditionary operations, the DASC is normally"
+    },
+    {
+      "id": "Marine Air Control Squadron 24_8",
+      "type": "text",
+      "content": "[Marine Air Control Squadron 24] Marine Air Control Squadron 24 (MACS-24) is a reserve United States Marine Corps aviation command and control squadron.  The squadron provides aerial surveillance and air traffic control for the Marine Forces Reserve.  They are headquartered in Virginia Beach, Virginia with an outlying detachment at Naval Air Station Joint Reserve Base Fort Worth, Texas.  They fall under the command of Marine Air Control Group 48 and the 4th Marine Aircraft Wing.",
+      "peek": "[Marine Air Control Squadron 24] Marine Air Control Squadron 24 (MACS-24) is a reserve United States Marine Corps aviation command and control squadron.  The squadron provides aerial surveillance and air traffic control for the Marine Forces Reserve.  They are headquartered in Virginia Beach, Virginia with an outlying detachment at Naval Air Station Joint Reserve Base Fort Worth, Texas.  They fall under the command of Marine Air Control Group 48 and the 4th Marine Aircraft Wing."
+    },
+    {
+      "id": "Marine Air Support Squadron 4_9",
+      "type": "text",
+      "content": "[Marine Air Support Squadron 4] Marine Air Support Squadron 4 (MASS-4) was a reserve United States Marine Corps aviation command and control unit that provided the Direct Air Support Center (DASC) capability from 1962 through the early 1990s.  MASS-4 was headquartered at Naval Air Station Los Alamitos, California, and was part of Marine Air Control Group 48 (MACG-48) and the 4th Marine Aircraft Wing (4th MAW).",
+      "peek": "[Marine Air Support Squadron 4] Marine Air Support Squadron 4 (MASS-4) was a reserve United States Marine Corps aviation command and control unit that provided the Direct Air Support Center (DASC) capability from 1962 through the early 1990s.  MASS-4 was headquartered at Naval Air Station Los Alamitos, California, and was part of Marine Air Control Group 48 (MACG-48) and the 4th Marine Aircraft Wing (4th MAW)."
+    }
+  ],
+  "supporting_facts": {
+    "title": [
+      "Marine Air Control Group 48",
+      "Naval Station Great Lakes"
+    ],
+    "sent_id": [
+      0,
+      0
+    ]
+  },
+  "type": "bridge",
+  "level": "hard",
+  "dataset": "hotpotqa"
+}

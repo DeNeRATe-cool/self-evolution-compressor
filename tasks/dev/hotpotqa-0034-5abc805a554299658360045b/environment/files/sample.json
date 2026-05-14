@@ -1,0 +1,85 @@
+{
+  "id": "5abc805a554299658360045b",
+  "sample_id": "5abc805a554299658360045b",
+  "query": "Which magazine eventually had more monthly publications, Vogue or Y'all?",
+  "answer": "Y'all",
+  "candidates": [
+    {
+      "id": "International Musician and Recording World_0",
+      "type": "text",
+      "content": "[International Musician and Recording World] International Musician and Recording World was a magazine in production from 1974 to 1991.  It was jointly created by Ray Hammond and Richard Desmond and published by Northern & Shell.  As it expanded, separate editions were created for the United States, Europe, Australia, and Japan.  The magazine eventually folded due to lack of advertising funds.",
+      "peek": "[International Musician and Recording World] International Musician and Recording World was a magazine in production from 1974 to 1991.  It was jointly created by Ray Hammond and Richard Desmond and published by Northern & Shell.  As it expanded, separate editions were created for the United States, Europe, Australia, and Japan.  The magazine eventually folded due to lack of advertising funds."
+    },
+    {
+      "id": "Local iQ_1",
+      "type": "text",
+      "content": "[Local iQ] Local iQ was a free arts, culture, and entertainment biweekly magazine published in Albuquerque, New Mexico.  It featured information about various artists, celebrities, and entertainers within New Mexico's largest city, and was distributed to subscribers across New Mexico's largest markets.  Its coverage spanned art, fashion, entertainment, design, food, architecture, travel and more.  Francine Maher Hopper is the founder and the publisher.  Launched as a quarterly in 2006, the magazine eventually stopped being printed in 2014.  Their website continues to publish new articles.",
+      "peek": "[Local iQ] Local iQ was a free arts, culture, and entertainment biweekly magazine published in Albuquerque, New Mexico.  It featured information about various artists, celebrities, and entertainers within New Mexico's largest city, and was distributed to subscribers across New Mexico's largest markets.  Its coverage spanned art, fashion, entertainment, design, food, architecture, travel and more.  Francine Maher Hopper is the founder and the publisher.  Launched as a quarterly in 2006, the magaz"
+    },
+    {
+      "id": "Pennysaver_2",
+      "type": "text",
+      "content": "[Pennysaver] A pennysaver (or free ads paper, Friday Ad or shopper) is a kind of free community periodical available in North America (typically weekly or monthly publications) that advertises items for sale.  Frequently pennysavers are actually called The Pennysaver (variants include Penny Saver, Penny-saver, PennySaver).  It usually contains classified ads grouped into categories.  Many pennysavers also offer local news and entertainment, as well as generic advice information, various syndicated or locally written columns on various topics of interest, limited comics and primetime TV listings.",
+      "peek": "[Pennysaver] A pennysaver (or free ads paper, Friday Ad or shopper) is a kind of free community periodical available in North America (typically weekly or monthly publications) that advertises items for sale.  Frequently pennysavers are actually called The Pennysaver (variants include Penny Saver, Penny-saver, PennySaver).  It usually contains classified ads grouped into categories.  Many pennysavers also offer local news and entertainment, as well as generic advice information, various syndicat"
+    },
+    {
+      "id": "Y'all (magazine)_3",
+      "type": "text",
+      "content": "[Y'all (magazine)] Y'all magazine is an American magazine based out of Oxford, Mississippi, literary hub of the American South.  It was published bimonthly with a circulation of 100,000 and features Southern celebrities, events and ordinary people with extraordinary stories to tell.  According to the magazine's mySpace page, \"Y'all covers the South's 15 states and its 103 million people, just like kudzu.\"",
+      "peek": "[Y'all (magazine)] Y'all magazine is an American magazine based out of Oxford, Mississippi, literary hub of the American South.  It was published bimonthly with a circulation of 100,000 and features Southern celebrities, events and ordinary people with extraordinary stories to tell.  According to the magazine's mySpace page, \"Y'all covers the South's 15 states and its 103 million people, just like kudzu.\""
+    },
+    {
+      "id": "Lisa Butler_4",
+      "type": "text",
+      "content": "[Lisa Butler] Lisa Butler is a prominent make-up artist in the fashion industry.  She regularly works on advertising campaigns, catwalk shows, fashion films, and editorials.  She is responsible for the execution and design of make-up looks that appear on the covers and in editorials of publications like \"Vogue Paris, American Vogue, Vogue Italia, Vogue Nippon, Vogue UK, Arena Homme +, i-D, Numéro, Harper’s Bazaar, W Magazine\", and \"V Magazine\".  Butler has also contributed to developing H&M's new cosmetics line, & Other Stories.",
+      "peek": "[Lisa Butler] Lisa Butler is a prominent make-up artist in the fashion industry.  She regularly works on advertising campaigns, catwalk shows, fashion films, and editorials.  She is responsible for the execution and design of make-up looks that appear on the covers and in editorials of publications like \"Vogue Paris, American Vogue, Vogue Italia, Vogue Nippon, Vogue UK, Arena Homme +, i-D, Numéro, Harper’s Bazaar, W Magazine\", and \"V Magazine\".  Butler has also contributed to developing H&M's ne"
+    },
+    {
+      "id": "Movieline_5",
+      "type": "text",
+      "content": "[Movieline] Movieline is a website, formerly a Los Angeles–based film and entertainment magazine, started in 1985 as a local magazine, which went national in 1989.  Known for its cult status and popularity among film critics, the magazine eventually was retooled and named Movieline's Hollywood Life.  The magazine closed in 2009.",
+      "peek": "[Movieline] Movieline is a website, formerly a Los Angeles–based film and entertainment magazine, started in 1985 as a local magazine, which went national in 1989.  Known for its cult status and popularity among film critics, the magazine eventually was retooled and named Movieline's Hollywood Life.  The magazine closed in 2009."
+    },
+    {
+      "id": "Hamza Aktan_6",
+      "type": "text",
+      "content": "[Hamza Aktan] Hamza Aktan is a Kurdish journalist and writer.  He was born in Hakkari's Gever (Yuksekova) district, Turkey in 1983, graduated from Yuksekova Lisesi, later studied journalism in Istanbul at Marmara University and law at Cyprus' Near East University.  He is the author of a book titled \"Kürt Vatandaş\" (The Kurdish Citizen).  He has worked for several Turkish daily, weekly or monthly publications including \"Bianet\", \"Birgun\", \"Post Express\", \"Nokta\", \"Yeni Safak, Toplumsal Tarih\" and \"IMC TV\" as correspondent, editor and lastly as news director.  He also has contributed to some other Turkish publications including \"Birikim, haysiyet.com, Radikal\".",
+      "peek": "[Hamza Aktan] Hamza Aktan is a Kurdish journalist and writer.  He was born in Hakkari's Gever (Yuksekova) district, Turkey in 1983, graduated from Yuksekova Lisesi, later studied journalism in Istanbul at Marmara University and law at Cyprus' Near East University.  He is the author of a book titled \"Kürt Vatandaş\" (The Kurdish Citizen).  He has worked for several Turkish daily, weekly or monthly publications including \"Bianet\", \"Birgun\", \"Post Express\", \"Nokta\", \"Yeni Safak, Toplumsal Tarih\" and"
+    },
+    {
+      "id": "Tarbiyat (magazine)_7",
+      "type": "text",
+      "content": "[Tarbiyat (magazine)] The Persian Tarbiyat (Persian: تربيت; DMG: Tarbīyat; English: \"Education\") was the first non-governmental newspaper in Iran.  It was founded in Teheran by Mirza Mohammad Hosseyn Foroughi, also known as Zaka-al Molk, in 1896 and was published until 1907.  For Foroughi, who was a poet and also worked as a translator for Naser al-Din Shah, the acquisition of modern sciences was of decisive importance for the development of the country and its society.  Contrary to the common perception of traditional education and science, he wanted to contribute to the modernisation of the Iranian society by publishing this journal.  The publication history of the nine years with a total of 434 issues varied between daily, weekly and monthly publications.  The articles deal with topics such as history and geography but also with medical and other scientific subjects.  Particularly due to its literary focus and the publication of numerous translations the journal was a literary pioneer of that time.",
+      "peek": "[Tarbiyat (magazine)] The Persian Tarbiyat (Persian: تربيت; DMG: Tarbīyat; English: \"Education\") was the first non-governmental newspaper in Iran.  It was founded in Teheran by Mirza Mohammad Hosseyn Foroughi, also known as Zaka-al Molk, in 1896 and was published until 1907.  For Foroughi, who was a poet and also worked as a translator for Naser al-Din Shah, the acquisition of modern sciences was of decisive importance for the development of the country and its society.  Contrary to the common p"
+    },
+    {
+      "id": "Vogue (British magazine)_8",
+      "type": "text",
+      "content": "[Vogue (British magazine)] The British edition of the fashion magazine \"Vogue\" has been published since autumn 1916.  Its current editor stated that, “\"Vogue\"’s power is universally acknowledged.  It’s the place everybody wants to be if they want to be in the world of fashion\" and 85% of the magazine’s readers agree that “\"Vogue\" is the Fashion Bible”.  The magazine is considered to be one that links fashion to high society and class, teaching its readers how to ‘assume a distinctively chic and modern appearance’.  As a branch-off of American \"Vogue\", British \"Vogue\" is a magazine whose success is based upon its advertising rather than its sales revenue.  In 2007, it ran 2,020 pages of advertising at an average of £16,000 a page.  It is deemed to be more commercial than other editions of \"Vogue.\"  British \"Vogue\" is the most profitable British magazine as well as the most profitable edition of \"Vogue\" besides the US and China editions.",
+      "peek": "[Vogue (British magazine)] The British edition of the fashion magazine \"Vogue\" has been published since autumn 1916.  Its current editor stated that, “\"Vogue\"’s power is universally acknowledged.  It’s the place everybody wants to be if they want to be in the world of fashion\" and 85% of the magazine’s readers agree that “\"Vogue\" is the Fashion Bible”.  The magazine is considered to be one that links fashion to high society and class, teaching its readers how to ‘assume a distinctively chic and "
+    },
+    {
+      "id": "Vogue (magazine)_9",
+      "type": "text",
+      "content": "[Vogue (magazine)] Vogue is an American fashion and lifestyle magazine made up of many components including fashion, beauty, culture, living, and runway.  \"Vogue\" began as a weekly newspaper in 1892 in the United States, before becoming a monthly publication years later.",
+      "peek": "[Vogue (magazine)] Vogue is an American fashion and lifestyle magazine made up of many components including fashion, beauty, culture, living, and runway.  \"Vogue\" began as a weekly newspaper in 1892 in the United States, before becoming a monthly publication years later."
+    }
+  ],
+  "supporting_facts": {
+    "title": [
+      "Vogue (magazine)",
+      "Y'all (magazine)",
+      "Y'all (magazine)",
+      "Y'all (magazine)"
+    ],
+    "sent_id": [
+      1,
+      0,
+      1,
+      2
+    ]
+  },
+  "type": "comparison",
+  "level": "hard",
+  "dataset": "hotpotqa"
+}

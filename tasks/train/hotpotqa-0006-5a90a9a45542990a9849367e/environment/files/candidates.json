@@ -1,0 +1,65 @@
+{
+  "query": "Which species is the most numerous, Podocarpus or Osmunda? ",
+  "candidates": [
+    {
+      "id": "Frond dimorphism_0",
+      "type": "text",
+      "content": "[Frond dimorphism] Frond dimorphism refers to a difference in ferns between the fertile and sterile fronds.  Since ferns, unlike flowering plants, bear spores on the leaf blade itself, this may affect the form of the frond itself.  In some species of ferns, there is virtually no difference between the fertile and sterile fronds, such as in the genus \"Dryopteris\", other than the mere presence of the sori, or fruit-dots, on the back of the fronds.  Some other species, such as \"Polystichum acrostichoides\" (Christmas fern), or some ferns of the genus \"Osmunda\", feature dimorphism on a portion of the frond only.  Others, such as some species of \"Blechnum\" and \"Woodwardia\", have fertile fronds that are markedly taller than the sterile.  Still others, such as \"Osmunda cinnamomea\" (Cinnamon fern), or plants of the family Onocleaceae, have fertile fronds that are completely different from the sterile.",
+      "peek": "[Frond dimorphism] Frond dimorphism refers to a difference in ferns between the fertile and sterile fronds.  Since ferns, unlike flowering plants, bear spores on the leaf blade itself, this may affect the form of the frond itself.  In some species of ferns, there is virtually no difference between the fertile and sterile fronds, such as in the genus \"Dryopteris\", other than the mere presence of the sori, or fruit-dots, on the back of the fronds.  Some other species, such as \"Polystichum acrostic"
+    },
+    {
+      "id": "Podocarpus_1",
+      "type": "text",
+      "content": "[Podocarpus] Podocarpus ( ) is a genus of conifers, the most numerous and widely distributed of the podocarp family, Podocarpaceae.  \"Podocarpus\" are evergreen shrubs or trees, usually from 1 to tall, known to reach 40 m at times.  The cones have two to five fused cone scales which form a fleshy, berry-like, brightly coloured receptacle at maturity.  The fleshy cones attract birds which then eat the cones and disperse the seeds in their droppings.  There are approximately 97 to 107 species in the genus depending on the circumscription of the species.",
+      "peek": "[Podocarpus] Podocarpus ( ) is a genus of conifers, the most numerous and widely distributed of the podocarp family, Podocarpaceae.  \"Podocarpus\" are evergreen shrubs or trees, usually from 1 to tall, known to reach 40 m at times.  The cones have two to five fused cone scales which form a fleshy, berry-like, brightly coloured receptacle at maturity.  The fleshy cones attract birds which then eat the cones and disperse the seeds in their droppings.  There are approximately 97 to 107 species in th"
+    },
+    {
+      "id": "Anolis podocarpus_2",
+      "type": "text",
+      "content": "[Anolis podocarpus] Anolis podocarpus is a species of lizard in the family Polychrotidae.  It was first described by Fernando P. Ayala-Varela and Omar Torres-Carvajal in 2010, the type locality being the Podocarpus National Park at Romerillos Alto in Zamora-Chinchipe Province, Ecuador on the southeastern slopes of the Andes.  The specific name refers to the \"Podocarpus\" trees which are found in the Park.",
+      "peek": "[Anolis podocarpus] Anolis podocarpus is a species of lizard in the family Polychrotidae.  It was first described by Fernando P. Ayala-Varela and Omar Torres-Carvajal in 2010, the type locality being the Podocarpus National Park at Romerillos Alto in Zamora-Chinchipe Province, Ecuador on the southeastern slopes of the Andes.  The specific name refers to the \"Podocarpus\" trees which are found in the Park."
+    },
+    {
+      "id": "List of plants known as tōtara_3",
+      "type": "text",
+      "content": "[List of plants known as tōtara] Tōtara is a Māori common name for the tree species \"Podocarpus totara\".  The term may also refer to other similar species in the genus \"Podocarpus\":",
+      "peek": "[List of plants known as tōtara] Tōtara is a Māori common name for the tree species \"Podocarpus totara\".  The term may also refer to other similar species in the genus \"Podocarpus\":"
+    },
+    {
+      "id": "Osmunda_4",
+      "type": "text",
+      "content": "[Osmunda] Osmunda is a genus of primarily temperate-zone ferns of family Osmundaceae.  Five to ten species have been listed for this genus.",
+      "peek": "[Osmunda] Osmunda is a genus of primarily temperate-zone ferns of family Osmundaceae.  Five to ten species have been listed for this genus."
+    },
+    {
+      "id": "Podocarpus laetus_5",
+      "type": "text",
+      "content": "[Podocarpus laetus] Podocarpus laetus is a species of conifer in the Podocarpaceae family, commonly known as Hall's tōtara, mountain tōtara or thin-barked tōtara.  Previously known as \"Podocarpus hallii\" and \"Podocarpus cunninghamii\", in 2015 it was realised that the much earlier name \"P. laetus\" has priority.",
+      "peek": "[Podocarpus laetus] Podocarpus laetus is a species of conifer in the Podocarpaceae family, commonly known as Hall's tōtara, mountain tōtara or thin-barked tōtara.  Previously known as \"Podocarpus hallii\" and \"Podocarpus cunninghamii\", in 2015 it was realised that the much earlier name \"P. laetus\" has priority."
+    },
+    {
+      "id": "Osmunda mildei_6",
+      "type": "text",
+      "content": "[Osmunda mildei] Osmunda mildei is a rare fern, known only from a few locations in the area of Hong Kong.  It is also a rarity in that it appears to be a species of hybrid origin within the Osmundaceae.  Its putative parents are \"Osmunda angustifolia\" (section \"Plenasium\") and \"O. japonica\" (section \"Osmunda\").",
+      "peek": "[Osmunda mildei] Osmunda mildei is a rare fern, known only from a few locations in the area of Hong Kong.  It is also a rarity in that it appears to be a species of hybrid origin within the Osmundaceae.  Its putative parents are \"Osmunda angustifolia\" (section \"Plenasium\") and \"O. japonica\" (section \"Osmunda\")."
+    },
+    {
+      "id": "Osmunda spectabilis_7",
+      "type": "text",
+      "content": "[Osmunda spectabilis] Osmunda spectabilis is a species of fern once thought to be the same as \"Osmunda regalis\", but recent genetic studies have shown it to be a separate species.",
+      "peek": "[Osmunda spectabilis] Osmunda spectabilis is a species of fern once thought to be the same as \"Osmunda regalis\", but recent genetic studies have shown it to be a separate species."
+    },
+    {
+      "id": "Peristoreus flavitarsis_8",
+      "type": "text",
+      "content": "[Peristoreus flavitarsis] Peristoreus flavitarsis is a species of true weevil.  It is endemic to New Zealand.  The larvae are leaf miners of \"Podocarpus totara\".  Similar leaf mines have also been found on \"Podocarpus acutifolius\" and \"Podocarpus cunninghamii\".",
+      "peek": "[Peristoreus flavitarsis] Peristoreus flavitarsis is a species of true weevil.  It is endemic to New Zealand.  The larvae are leaf miners of \"Podocarpus totara\".  Similar leaf mines have also been found on \"Podocarpus acutifolius\" and \"Podocarpus cunninghamii\"."
+    },
+    {
+      "id": "Osmunda wehrii_9",
+      "type": "text",
+      "content": "[Osmunda wehrii] Osmunda wehrii is an extinct species of fern in the modern Osmundaceae family genus \"Osmunda\".  \"Osmunda wehrii\" is known from Langhian age Miocene fossils found in Central Washington.",
+      "peek": "[Osmunda wehrii] Osmunda wehrii is an extinct species of fern in the modern Osmundaceae family genus \"Osmunda\".  \"Osmunda wehrii\" is known from Langhian age Miocene fossils found in Central Washington."
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "id": "5a820c0c554299676cceb1fc",
+  "sample_id": "5a820c0c554299676cceb1fc",
+  "query": "What is the name of the company that wholly owns the Value Alliance airline whose head office is within Terminal 2 of Narita International Airport?",
+  "answer": "All Nippon",
+  "candidates": [
+    {
+      "id": "Narita Airport Terminal 2·3 Station_0",
+      "type": "text",
+      "content": "[Narita Airport Terminal 2·3 Station] Narita Airport Terminal 2·3 (Airport Terminal 2) Station (空港第2ビル駅 , Kūkō-daini-biru eki ) is an underground railway station located beneath Terminal 2 of Narita International Airport in Narita, Chiba, Japan.  The station is linked to Higashi-Narita Station by a 500 m underground passage.  The station serves both Terminal 2 and the nearby Terminal 3.",
+      "peek": "[Narita Airport Terminal 2·3 Station] Narita Airport Terminal 2·3 (Airport Terminal 2) Station (空港第2ビル駅 , Kūkō-daini-biru eki ) is an underground railway station located beneath Terminal 2 of Narita International Airport in Narita, Chiba, Japan.  The station is linked to Higashi-Narita Station by a 500 m underground passage.  The station serves both Terminal 2 and the nearby Terminal 3."
+    },
+    {
+      "id": "Vanilla Air_1",
+      "type": "text",
+      "content": "[Vanilla Air] Vanilla Air Inc. (バニラ・エア株式会社 , Banira Ea Kabushiki Kaisha ) is a low-cost airline in Japan wholly owned by All Nippon Airways.  Its head office is within Terminal 2 of Narita International Airport in Narita, Chiba Prefecture.",
+      "peek": "[Vanilla Air] Vanilla Air Inc. (バニラ・エア株式会社 , Banira Ea Kabushiki Kaisha ) is a low-cost airline in Japan wholly owned by All Nippon Airways.  Its head office is within Terminal 2 of Narita International Airport in Narita, Chiba Prefecture."
+    },
+    {
+      "id": "Narita International Airport Corporation_2",
+      "type": "text",
+      "content": "[Narita International Airport Corporation] Narita International Airport Corporation (成田国際空港株式会社 \"Narita Kokusai Kūkō Kabushiki Gaisha\" ) , abbreviated NAA, is a parastatal company responsible for the management of Narita International Airport in Japan.  It is the successor to the New Tokyo International Airport Authority (新東京国際空港公団 \"Shin Tōkyō Kokusai Kūkō Kōdan\" ) which was established on 30 July 1966.  NAA was privatized on April 1, 2004.",
+      "peek": "[Narita International Airport Corporation] Narita International Airport Corporation (成田国際空港株式会社 \"Narita Kokusai Kūkō Kabushiki Gaisha\" ) , abbreviated NAA, is a parastatal company responsible for the management of Narita International Airport in Japan.  It is the successor to the New Tokyo International Airport Authority (新東京国際空港公団 \"Shin Tōkyō Kokusai Kūkō Kōdan\" ) which was established on 30 July 1966.  NAA was privatized on April 1, 2004."
+    },
+    {
+      "id": "Wing Shuttle_3",
+      "type": "text",
+      "content": "[Wing Shuttle] The Wing Shuttle (ウイングシャトル , Uingu Shatoru ) is a people mover system at Kansai International Airport in Osaka, Japan.  The system opened on September 4, 1994, with the opening of the airport itself.  The driverless people mover lines link the main terminal building and the tips of two wings.  All the stations are equipped with platform screen doors.  Unlike the wheel-less Terminal 2 Shuttle System in Narita International Airport, the system in Kansai is a conventional people mover with wheels.  Cars operate roughly once every 2 minutes and each route is 545m long.",
+      "peek": "[Wing Shuttle] The Wing Shuttle (ウイングシャトル , Uingu Shatoru ) is a people mover system at Kansai International Airport in Osaka, Japan.  The system opened on September 4, 1994, with the opening of the airport itself.  The driverless people mover lines link the main terminal building and the tips of two wings.  All the stations are equipped with platform screen doors.  Unlike the wheel-less Terminal 2 Shuttle System in Narita International Airport, the system in Kansai is a conventional people move"
+    },
+    {
+      "id": "Nippon Cargo Airlines_4",
+      "type": "text",
+      "content": "[Nippon Cargo Airlines] Nippon Cargo Airlines Company, Limited (日本貨物航空株式会社 , Nippon Kamotsu Kōkū Kabushiki-gaisha ) , or NCA, is a cargo airline with its head office on the property of Narita International Airport in Narita, Chiba Prefecture, outside Tokyo.  It operates scheduled cargo services in Asia and to Europe and North America.  Its main base is Narita Airport.",
+      "peek": "[Nippon Cargo Airlines] Nippon Cargo Airlines Company, Limited (日本貨物航空株式会社 , Nippon Kamotsu Kōkū Kabushiki-gaisha ) , or NCA, is a cargo airline with its head office on the property of Narita International Airport in Narita, Chiba Prefecture, outside Tokyo.  It operates scheduled cargo services in Asia and to Europe and North America.  Its main base is Narita Airport."
+    },
+    {
+      "id": "Narita Airport Terminal 1 Station_5",
+      "type": "text",
+      "content": "[Narita Airport Terminal 1 Station] Narita Airport Terminal 1 (Narita Airport) Station (成田空港駅 , Narita Kūkō eki ) is an underground train station located beneath Terminal 1 of Narita International Airport in Narita, Chiba, Japan.  The station is shared between East Japan Railway Company (JR East) and the private railway operator Keisei Electric Railway.",
+      "peek": "[Narita Airport Terminal 1 Station] Narita Airport Terminal 1 (Narita Airport) Station (成田空港駅 , Narita Kūkō eki ) is an underground train station located beneath Terminal 1 of Narita International Airport in Narita, Chiba, Japan.  The station is shared between East Japan Railway Company (JR East) and the private railway operator Keisei Electric Railway."
+    },
+    {
+      "id": "Value Alliance_6",
+      "type": "text",
+      "content": "[Value Alliance] Value Alliance is an airline alliance formed in May 2016.  It is the world's second alliance (after the U-FLY Alliance) to consist only of low-cost carriers (LCCs).  However, it is the first pan-regional LCC alliance.  It comprises seven Asia-Pacific airlines: Cebu Pacific, Jeju Air, Nok Air, NokScoot, Scoot, Tigerair Australia and Vanilla Air, along with Tigerair who merged with Scoot under the Scoot brand.",
+      "peek": "[Value Alliance] Value Alliance is an airline alliance formed in May 2016.  It is the world's second alliance (after the U-FLY Alliance) to consist only of low-cost carriers (LCCs).  However, it is the first pan-regional LCC alliance.  It comprises seven Asia-Pacific airlines: Cebu Pacific, Jeju Air, Nok Air, NokScoot, Scoot, Tigerair Australia and Vanilla Air, along with Tigerair who merged with Scoot under the Scoot brand."
+    },
+    {
+      "id": "Eastern Airways_7",
+      "type": "text",
+      "content": "[Eastern Airways] Air Kilroe Limited, trading as Eastern Airways, is a British airline whose head office is at Humberside Airport in Kirmington, North Lincolnshire, England.  It operates scheduled domestic and international services and private charter services.  Around 800,000 passengers a year are carried on the scheduled route network.",
+      "peek": "[Eastern Airways] Air Kilroe Limited, trading as Eastern Airways, is a British airline whose head office is at Humberside Airport in Kirmington, North Lincolnshire, England.  It operates scheduled domestic and international services and private charter services.  Around 800,000 passengers a year are carried on the scheduled route network."
+    },
+    {
+      "id": "Narita Airport Terminal 2 Shuttle System_8",
+      "type": "text",
+      "content": "[Narita Airport Terminal 2 Shuttle System] The Narita Airport Terminal 2 Shuttle System (成田空港第2ターミナルシャトルシステム , Narita Kūkō Dai-ni Tāminaru Shatoru Shisutemu ) was an automated people mover used in Narita International Airport, Narita, Chiba Japan.  The system operated between December 6, 1992 and 2013.",
+      "peek": "[Narita Airport Terminal 2 Shuttle System] The Narita Airport Terminal 2 Shuttle System (成田空港第2ターミナルシャトルシステム , Narita Kūkō Dai-ni Tāminaru Shatoru Shisutemu ) was an automated people mover used in Narita International Airport, Narita, Chiba Japan.  The system operated between December 6, 1992 and 2013."
+    },
+    {
+      "id": "Narita International Airport_9",
+      "type": "text",
+      "content": "[Narita International Airport] Narita International Airport (成田国際空港 , Narita Kokusai Kūkō ) (IATA: NRT, ICAO: RJAA) , also known as Tokyo Narita Airport, formerly and originally known as New Tokyo International Airport (新東京国際空港 , Shin Tōkyō Kokusai Kūkō ) , is an international airport serving the Greater Tokyo Area of Japan.  It is located approximately 60 km east of central Tokyo in Chiba Prefecture, straddling the border between the city of Narita and the adjacent town of Shibayama.",
+      "peek": "[Narita International Airport] Narita International Airport (成田国際空港 , Narita Kokusai Kūkō ) (IATA: NRT, ICAO: RJAA) , also known as Tokyo Narita Airport, formerly and originally known as New Tokyo International Airport (新東京国際空港 , Shin Tōkyō Kokusai Kūkō ) , is an international airport serving the Greater Tokyo Area of Japan.  It is located approximately 60 km east of central Tokyo in Chiba Prefecture, straddling the border between the city of Narita and the adjacent town of Shibayama."
+    }
+  ],
+  "supporting_facts": {
+    "title": [
+      "Value Alliance",
+      "Vanilla Air",
+      "Vanilla Air"
+    ],
+    "sent_id": [
+      3,
+      0,
+      1
+    ]
+  },
+  "type": "bridge",
+  "level": "hard",
+  "dataset": "hotpotqa"
+}

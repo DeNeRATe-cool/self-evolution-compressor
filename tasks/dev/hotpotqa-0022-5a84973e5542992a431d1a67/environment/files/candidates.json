@@ -1,0 +1,65 @@
+{
+  "query": "Stockely Webster has paintings hanging in what home (that serves as the residence for the Mayor of New York)?",
+  "candidates": [
+    {
+      "id": "Chirlane McCray_0",
+      "type": "text",
+      "content": "[Chirlane McCray] Chirlane Irene McCray (born November 29, 1954) is an American writer, editor, communications professional, and political figure.  She has published poetry and worked in politics as a speechwriter.  Married to current New York City Mayor Bill de Blasio, she is the First Lady of New York City.  They have two children, Chiara and Dante.  They moved from their home in Park Slope, Brooklyn, into Gracie Mansion, the traditional residence of New York City mayors.",
+      "peek": "[Chirlane McCray] Chirlane Irene McCray (born November 29, 1954) is an American writer, editor, communications professional, and political figure.  She has published poetry and worked in politics as a speechwriter.  Married to current New York City Mayor Bill de Blasio, she is the First Lady of New York City.  They have two children, Chiara and Dante.  They moved from their home in Park Slope, Brooklyn, into Gracie Mansion, the traditional residence of New York City mayors."
+    },
+    {
+      "id": "Lewis P. Dayton_1",
+      "type": "text",
+      "content": "[Lewis P. Dayton] Lewis P. Dayton (1821–1900) was Mayor of the City of Buffalo, New York, serving 1874–1875.  He was born at Eden, New York on the family farm in 1821.  He studied medicine in the office of Dr. Timothy T. Lockwood and moved to Buffalo.  He graduated in 1846 from the Geneva Medical College, in Geneva, New York.  He returned to Buffalo as a physician in the Black Rock section.  Around 1846 he married Grace Webster Holley, who died at a young age.  Dayton first remarried Mrs. Alice Maud Hayes, who died about a year after their marriage, then in 1892, he married Margaret Vogt.",
+      "peek": "[Lewis P. Dayton] Lewis P. Dayton (1821–1900) was Mayor of the City of Buffalo, New York, serving 1874–1875.  He was born at Eden, New York on the family farm in 1821.  He studied medicine in the office of Dr. Timothy T. Lockwood and moved to Buffalo.  He graduated in 1846 from the Geneva Medical College, in Geneva, New York.  He returned to Buffalo as a physician in the Black Rock section.  Around 1846 he married Grace Webster Holley, who died at a young age.  Dayton first remarried Mrs. Alice "
+    },
+    {
+      "id": "Kerry Hallam_2",
+      "type": "text",
+      "content": "[Kerry Hallam] Kerry Hallam (born 12 March 1937) is a British impressionist artist who has produced approximately twelve thousand paintings and whose work is included in collections held by Brigitte Bardot and Björn Borg as well as decorating the permanent residence of Monaco's Ambassador to the United States.  Hallam was trained in Chesterfield and London, and has been based in Nantucket since 1981.  Hallam has developed a reputation as a wise rogue and enjoyed success with exhibitions worldwide, including one entitled \"Nude Paintings of Other Men's Future Ex-Wives\".  His work has been shown at art galleries in New York City, London, Paris, Tokyo and Beverly Hills.",
+      "peek": "[Kerry Hallam] Kerry Hallam (born 12 March 1937) is a British impressionist artist who has produced approximately twelve thousand paintings and whose work is included in collections held by Brigitte Bardot and Björn Borg as well as decorating the permanent residence of Monaco's Ambassador to the United States.  Hallam was trained in Chesterfield and London, and has been based in Nantucket since 1981.  Hallam has developed a reputation as a wise rogue and enjoyed success with exhibitions worldwid"
+    },
+    {
+      "id": "Louise Lawler_3",
+      "type": "text",
+      "content": "[Louise Lawler] Louise Lawler (born 1947) is a U.S. artist and photographer.  From the late 1970s onwards, Lawler’s work has focused on photographing portraits of other artists’ work, giving special attention to the spaces in which they are placed and methods used to make them.  Examples of Lawler's photographs include images of paintings hanging on the walls of a museum, paintings on the walls of an art collector's opulent home, artwork in the process of being installed in a gallery, and sculpture in a gallery being viewed by spectators.  Along with artists like Cindy Sherman, Laurie Simmons and Barbara Kruger, Lawler is considered to be part of the Pictures Generation.  Louise Lawler lives in Brooklyn, New York.",
+      "peek": "[Louise Lawler] Louise Lawler (born 1947) is a U.S. artist and photographer.  From the late 1970s onwards, Lawler’s work has focused on photographing portraits of other artists’ work, giving special attention to the spaces in which they are placed and methods used to make them.  Examples of Lawler's photographs include images of paintings hanging on the walls of a museum, paintings on the walls of an art collector's opulent home, artwork in the process of being installed in a gallery, and sculpt"
+    },
+    {
+      "id": "Archibald Gracie_4",
+      "type": "text",
+      "content": "[Archibald Gracie] Archibald Gracie (June 25, 1755 – April 11, 1829) was a Scottish-born shipping magnate and early American businessman and merchant in New York City and Virginia whose spacious home, Gracie Mansion, now serves as the residence of the Mayor of New York City.",
+      "peek": "[Archibald Gracie] Archibald Gracie (June 25, 1755 – April 11, 1829) was a Scottish-born shipping magnate and early American businessman and merchant in New York City and Virginia whose spacious home, Gracie Mansion, now serves as the residence of the Mayor of New York City."
+    },
+    {
+      "id": "Gracie Mansion_5",
+      "type": "text",
+      "content": "[Gracie Mansion] Archibald Gracie Mansion (commonly called Gracie Mansion) is the official residence of the Mayor of the City of New York.  Built in 1799, it is located in Carl Schurz Park, at East End Avenue and 88th Street in the Yorkville neighborhood of Manhattan.  The mansion overlooks Hell Gate channel in the East River.",
+      "peek": "[Gracie Mansion] Archibald Gracie Mansion (commonly called Gracie Mansion) is the official residence of the Mayor of the City of New York.  Built in 1799, it is located in Carl Schurz Park, at East End Avenue and 88th Street in the Yorkville neighborhood of Manhattan.  The mansion overlooks Hell Gate channel in the East River."
+    },
+    {
+      "id": "Stokely Webster_6",
+      "type": "text",
+      "content": "[Stokely Webster] Stokely Webster (1912 – 2001) was best known as an American impressionist painter who studied in Paris.  His paintings can be found in the permanent collections of many museums, including the Metropolitan Museum of Art in New York, the National Museum of American Art, the Smithsonian Institution, the White House, Gracie Mansion in New York, the Senate Office Building, and the Museum of the City of New York.",
+      "peek": "[Stokely Webster] Stokely Webster (1912 – 2001) was best known as an American impressionist painter who studied in Paris.  His paintings can be found in the permanent collections of many museums, including the Metropolitan Museum of Art in New York, the National Museum of American Art, the Smithsonian Institution, the White House, Gracie Mansion in New York, the Senate Office Building, and the Museum of the City of New York."
+    },
+    {
+      "id": "Lake Road (Western New York)_7",
+      "type": "text",
+      "content": "[Lake Road (Western New York)] Lake Road is an east–west roadway in western New York in the United States.  It extends for 29 mi from the Irondequoit Bay Outlet Bridge in the Monroe County town of Webster to New York State Route 14 (NY 14) in the Wayne County village of Sodus Point.  As its name implies, it follows the southern shore of Lake Ontario for its entire length.  Lake Road serves as the northern terminus of NY 250 and was once the northern terminus of NY 21.  The entirety of the roadway east of Bay Road in Webster is part of the Seaway Trail, a National Scenic Byway.",
+      "peek": "[Lake Road (Western New York)] Lake Road is an east–west roadway in western New York in the United States.  It extends for 29 mi from the Irondequoit Bay Outlet Bridge in the Monroe County town of Webster to New York State Route 14 (NY 14) in the Wayne County village of Sodus Point.  As its name implies, it follows the southern shore of Lake Ontario for its entire length.  Lake Road serves as the northern terminus of NY 250 and was once the northern terminus of NY 21.  The entirety of the roadwa"
+    },
+    {
+      "id": "Joseph Alexander Ames_8",
+      "type": "text",
+      "content": "[Joseph Alexander Ames] Joseph Alexander Ames (1816–1872) was an American artist, primarily known for portrait and genre painting.  Originally named Joseph Emes, he was born in Roxbury, New Hampshire.  Ames began painting at a young age.  At the age of twelve Henry Theodore Tuckerman wrote about one of his paintings.  After moderate success at home in Saugus, Massachusetts, he left for Boston in 1841.  While in Boston, Ames tried to replicate the style of Washington Allston.  In 1848, Ames traveled to Rome, where he painted a portrait of Pope Pius IX that was featured at the National Academy of Design's annual exhibition in 1850.  When he returned from Italy he was commissioned by Rufus Choate, Daniel Webster, and Abraham Lincoln.  He kept a studio in Boston in Amory Hall (ca.1849), and later on Tremont Street (ca.1856), and then on Summer Street.  Ames exhibited at the Boston Athenæum, the National Academy of Design, and the Pennsylvania Academy.  He eventually moved to Baltimore, and then to New York, where he died of a \"brain fever\".",
+      "peek": "[Joseph Alexander Ames] Joseph Alexander Ames (1816–1872) was an American artist, primarily known for portrait and genre painting.  Originally named Joseph Emes, he was born in Roxbury, New Hampshire.  Ames began painting at a young age.  At the age of twelve Henry Theodore Tuckerman wrote about one of his paintings.  After moderate success at home in Saugus, Massachusetts, he left for Boston in 1841.  While in Boston, Ames tried to replicate the style of Washington Allston.  In 1848, Ames trave"
+    },
+    {
+      "id": "Kenneth Lipper_9",
+      "type": "text",
+      "content": "[Kenneth Lipper] Kenneth Lipper is a prominent figure in the arts, the world of finance, and government.  He served as New York City’s Deputy Mayor under Mayor Ed Koch.  Mr. Lipper was a General Partner at Lehman Brothers and Salomon Brothers, serving as the investment banker for some of the leading public corporations in the United States and Europe.  He was Adjunct Professor at Columbia School of International Affairs in the field of international economics.  Mr. Lipper serves as a director of corporations and government agencies.  He is Chairman of Lipper & Co, an investment bank and investment management company, and also serves as Chairman of the Board of Lippmann Enterprises LLC, a cosmetics company.  In November 2010, after winning a civil class action, Lipper was awarded more than $15 million in indemnification, because as a New York State Supreme Court judge’s findings noted, \"none of the investigations and claims asserted against [Lipper] had resulted in a finding that he had engaged in 'negligence, malfeasance or a violation of applicable law.'\"  In 2013, Governor Andrew Cuomo nominated, and the New York State Senate confirmed, Kenneth Lipper as a member of the Board of Commissioners of the Port Authority of New York and New Jersey, the Port Authority’s governing body.  The Port Authority is a congressionally created bi-state agency which owns and operates JFK International, LaGuardia, and Newark International airports, the bridges and tunnels, PATH railroad, ports and terminals and the World Trade Center.  Mr. Lipper won an Academy Award in 1998 for producing the best feature-length documentary.  He is author of the novels Wall Street and City Hall and wrote the original screenplay for the feature film \"City Hall.\"  Mr. Lipper was Producer of the feature films: \"City Hall\", \"The Winter Guest\" and \"The Last Days,\" as well as Chief Technical Adviser of \"Wall Street.\"  He is the co-founder and co-publisher of Lipper Viking Penguin, a celebrated biography series which has published 24 books in multiple languages and countries.",
+      "peek": "[Kenneth Lipper] Kenneth Lipper is a prominent figure in the arts, the world of finance, and government.  He served as New York City’s Deputy Mayor under Mayor Ed Koch.  Mr. Lipper was a General Partner at Lehman Brothers and Salomon Brothers, serving as the investment banker for some of the leading public corporations in the United States and Europe.  He was Adjunct Professor at Columbia School of International Affairs in the field of international economics.  Mr. Lipper serves as a director of"
+    }
+  ]
+}

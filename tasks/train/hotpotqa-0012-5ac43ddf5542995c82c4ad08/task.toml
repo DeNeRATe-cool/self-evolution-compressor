@@ -1,0 +1,7 @@
+[metadata]
+name = "hotpotqa-0012-5ac43ddf5542995c82c4ad08"
+description = "HotpotQA compression task"
+
+[timeouts]
+task_timeout = 600
+verifier_timeout = 120
