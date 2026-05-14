@@ -13,11 +13,40 @@ def _safe_name(value: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_.-]+", "-", value).strip("-")[:80]
 
 
-def _load_samples(source: Path) -> list[dict]:
-    if source.is_file() and source.suffix == ".jsonl":
-        return [json.loads(line) for line in source.read_text().splitlines() if line.strip()]
+def _from_hf(row: dict) -> dict:
+    context = row.get("context") or {}
+    titles = context.get("title") or []
+    sentences = context.get("sentences") or []
+    candidates = []
+    for i, title in enumerate(titles):
+        sent_list = sentences[i] if i < len(sentences) else []
+        content = f"[{title}] " + " ".join(sent_list)
+        candidates.append({"id": f"{title}_{i}", "type": "text", "content": content, "peek": content[:500]})
+    return {
+        "id": row.get("id"),
+        "sample_id": row.get("id"),
+        "query": row.get("question"),
+        "answer": row.get("answer"),
+        "candidates": candidates,
+        "supporting_facts": row.get("supporting_facts"),
+        "type": row.get("type"),
+        "level": row.get("level"),
+        "dataset": "hotpotqa",
+    }
+
+
+def _load_samples(source: str, hf_split: str) -> list[dict]:
+    if source.startswith("hf"):
+        from datasets import load_dataset
+
+        dataset = load_dataset("hotpotqa/hotpot_qa", "distractor", split=hf_split)
+        return [_from_hf(row) for row in dataset]
+
+    source_path = Path(source)
+    if source_path.is_file() and source_path.suffix == ".jsonl":
+        return [json.loads(line) for line in source_path.read_text().splitlines() if line.strip()]
     samples = []
-    for path in sorted(source.glob("*.json")):
+    for path in sorted(source_path.glob("*.json")):
         data = json.loads(path.read_text())
         data["_source_file"] = path.name
         samples.append(data)
@@ -94,7 +123,12 @@ Path("/logs/verifier/score.json").write_text(json.dumps({"score": score, "has_ex
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate Harbor HotpotQA tasks.")
-    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument(
+        "--source",
+        required=True,
+        help="Path to local JSON/JSONL data, or 'hf' to load hotpotqa/hotpot_qa from Hugging Face cache/hub.",
+    )
+    parser.add_argument("--hf-split", default="validation")
     parser.add_argument("--output", type=Path, default=Path("tasks"))
     parser.add_argument("--split", choices=["smoke", "train", "dev", "full"], default="smoke")
     parser.add_argument("--seed", type=int, default=20260514)
@@ -103,7 +137,7 @@ def main() -> int:
     if args.clean and args.output.exists():
         shutil.rmtree(args.output)
     args.output.mkdir(parents=True, exist_ok=True)
-    selected = _select(_load_samples(args.source), args.split, args.seed)
+    selected = _select(_load_samples(args.source, args.hf_split), args.split, args.seed)
     for index, sample in enumerate(selected):
         _write_task(sample, args.output, index)
     print(json.dumps({"generated": len(selected), "output": str(args.output), "split": args.split}, indent=2))
@@ -112,4 +146,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

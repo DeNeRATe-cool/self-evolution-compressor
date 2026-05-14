@@ -349,6 +349,7 @@ name = "compression-skill-autoagent"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "datasets" },
     { name = "harbor" },
     { name = "openai-agents" },
     { name = "openpyxl" },
@@ -360,6 +361,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "datasets" },
     { name = "harbor" },
     { name = "openai-agents" },
     { name = "openpyxl" },

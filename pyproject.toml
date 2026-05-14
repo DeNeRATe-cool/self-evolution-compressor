@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Benchmark-specific skill package evolution for context compression agents"
 requires-python = ">=3.12"
 dependencies = [
+    "datasets",
     "harbor",
     "openai-agents",
     "openpyxl",
