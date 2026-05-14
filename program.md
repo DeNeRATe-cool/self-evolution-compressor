@@ -8,6 +8,8 @@ Optimize the benchmark-specific skill package for the active benchmark branch.
 
 The task agent uses OpenAI Agents SDK with model `gpt-5` by default. The fixed harness calls a context compressor before each model call. The compressor is derived from the benchmark skill package and writes compression traces and token ledgers for analysis.
 
+Current implementation note: the skill package is compiled by `context_compression/skill_compiler.py` into a deterministic keyword policy. It is not yet an LLM compressor agent. Skill `scripts/` are validated by smoke tests, but the runtime compressor does not execute them during model calls unless the fixed harness is explicitly changed by the human.
+
 ## What You Can Modify During Benchmark Evolution
 
 Only modify the active benchmark skill package:
@@ -55,24 +57,69 @@ Before the first experiment on a benchmark branch:
 3. Run skill script smoke tests:
    `python scripts/run_skill_script_smoke.py benchmarks/<benchmark>/skills/<skill-name>`
 4. Establish the identity baseline:
-   `COMPRESSOR_MODE=identity python scripts/run_benchmark.py --tasks tasks --job-name baseline --mode identity --benchmark <benchmark>`
+   `python scripts/run_benchmark.py --tasks tasks/<split> --job-name <benchmark>-<split>-identity-<timestamp> --mode identity --benchmark <benchmark>`
 
 The first run must always be identity baseline. Do not optimize before recording it.
+
+## Job Hygiene
+
+Every Harbor job name must be unique, preferably including benchmark, split, mode, and timestamp.
+
+If you intentionally reuse a job name, delete the old job directory first:
+
+```bash
+rm -rf jobs/<job-name>
+```
+
+Do not judge a run until you confirm the files in `jobs/<job-name>/` were produced by the current run. Stale trial artifacts can make fixed bugs look unfixed.
+
+## Valid Run Definition
+
+A run is valid for comparison only if:
+
+- `jobs/<job>/result.json` exists and matches the expected task count or explicit `--limit`.
+- unexpected `exception.txt` files are absent, or the run is classified as infrastructure failure rather than skill failure.
+- each completed trial has `agent/compression_trace.jsonl` and `agent/token_ledger.json`.
+- each completed verifier has `verifier/reward.txt`.
+- identity runs have `saved_input_tokens` equal to 0.
+- skill runs have fallback rate at or below 20%.
+
+If Docker, Harbor, OpenAI API, environment variables, stale jobs, or fixed harness code caused the failure, do not treat the run as evidence against the skill. Fix the infrastructure or rerun with a clean unique job.
+
+## Evidence Reading Order
+
+When analyzing a run, read evidence in this order:
+
+1. `run.log`
+2. `jobs/<job>/result.json`
+3. `jobs/<job>/*/exception.txt`
+4. `jobs/<job>/*/verifier/reward.txt`
+5. `jobs/<job>/*/verifier/score.json`
+6. `jobs/<job>/*/agent/trajectory.json`
+7. `jobs/<job>/*/agent/compression_trace.jsonl`
+8. `jobs/<job>/*/agent/token_ledger.json`
+9. `jobs/<job>/*/agent/compiled_policy.json` for skill-mode runs
+
+Use `trajectory.json` to understand task-agent behavior, `compression_trace.jsonl` to understand what history was kept or summarized, and `token_ledger.json` to quantify token impact.
 
 ## Experiment Loop
 
 Repeat:
 
-1. Read `jobs/<job>/result.json`, failed task trajectories, verifier logs, `compression_trace.jsonl`, and `token_ledger.json`.
-2. Group failures by root cause.
-3. Choose one skill-package improvement that fixes a class of failures.
-4. Edit only the skill package.
-5. Validate skill package and scripts.
-6. Commit the change.
-7. Run the benchmark in skill mode.
-8. Compare against the best retained run.
-9. Keep or discard according to the rules below.
-10. Record the run in `results.tsv`.
+1. Check the current branch and confirm the active benchmark.
+2. Read the latest valid identity baseline and best retained skill run.
+3. Read run evidence in the order above.
+4. Group failures by root cause.
+5. Choose one skill-package improvement that fixes a general class of failures.
+6. Edit only the skill package.
+7. Validate the skill package and skill scripts.
+8. Run smoke if the change could break loading, routing, or scripts.
+9. Run the benchmark in skill mode with a unique job name.
+10. Compare against the best retained run.
+11. Keep or discard according to the rules below.
+12. Record the run in `results.tsv`.
+
+Do not commit a candidate change before evaluation unless you need a temporary checkpoint for a long run. Commit only retained skill changes.
 
 ## Keep / Discard Rules
 
@@ -91,6 +138,27 @@ Discard if:
 - skill validation fails,
 - script smoke tests fail,
 - the change only hardcodes a task-specific answer.
+
+On keep:
+
+- commit only the active skill package.
+- use a short message describing the general failure mode addressed.
+
+On discard:
+
+- keep the run artifacts as learning signal.
+- revert only the active skill package with `git restore`.
+- do not modify core harness files to rescue a bad skill change.
+
+## Split Protocol
+
+Use splits consistently:
+
+- `smoke` verifies environment, hook behavior, skill loading, and obvious regressions.
+- `train` is the main self-evolution loop.
+- `dev` is for final confirmation of retained versions, not repeated tuning.
+
+Establish identity baselines separately for any split used in comparison. Do not compare a train skill run against a smoke identity run.
 
 ## Logging
 
@@ -118,3 +186,42 @@ Prefer dropping or summarizing:
 - large dumps already summarized
 - irrelevant candidates
 - progress chatter
+
+## Overfitting Rule
+
+Benchmark-specific and domain-specific guidance is allowed. Sample-specific hacks are not.
+
+Do not hardcode:
+
+- task IDs
+- exact answers
+- exact verifier outputs
+- one-off strings that only help a single known sample
+
+Use this test: if the exact failed sample disappeared, would the skill change still help the benchmark domain? If no, discard the idea.
+
+## Resource Guardrails
+
+Use `MAX_TURNS=8` for smoke unless you are deliberately testing long-horizon behavior. Increase turn limits only after the environment and hook are known to work.
+
+Stop and report instead of continuing if:
+
+- API credentials or base URL are missing or failing.
+- Harbor or Docker cannot run tasks.
+- fixed harness code appears to be the root cause.
+- the only possible fix would modify files outside the active skill package.
+- the run is stuck in repeated tool calls or produces no new information for a long time.
+
+## Autonomous Loop
+
+Once a valid baseline exists and the experiment loop begins, do not stop after a single iteration just because one run finished.
+
+Continue iterating without asking whether to proceed while all of these are true:
+
+- the human has not interrupted you.
+- the next action stays inside the active skill package.
+- infrastructure is healthy.
+- token/time budget remains reasonable.
+- each iteration is based on concrete run evidence.
+
+Do not ask the human whether to run the next experiment. Run it, analyze it, keep or discard it, and continue.
