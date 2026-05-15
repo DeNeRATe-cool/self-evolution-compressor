@@ -22,13 +22,14 @@ Before starting a new experiment:
 2. If the current branch contains tasks, read a representative sample of task instructions and verifier code.
 3. Update `pyproject.toml` or `Dockerfile.base` only if needed.
 4. Build the base image and verify the agent imports cleanly.
-5. Initialize `results.tsv` if it does not exist.
-6. Run skill validation:
-   `python scripts/validate_skill.py benchmarks/<benchmark>/skills/<benchmark>-context-compressor`
-7. Run skill script smoke tests:
-   `python scripts/run_skill_script_smoke.py benchmarks/<benchmark>/skills/<benchmark>-context-compressor`
-8. Establish the identity baseline:
-   `python scripts/run_benchmark.py --tasks tasks/<split> --job-name <benchmark>-<split>-identity-<timestamp> --mode identity --benchmark <benchmark>`
+5. run `uv sync`.
+6. Initialize `results.tsv` if it does not exist.
+7. Run skill validation:
+   `uv run python scripts/validate_skill.py benchmarks/<benchmark>/skills/<benchmark>-context-compressor`
+8. Run skill script smoke tests:
+   `uv run python scripts/run_skill_script_smoke.py benchmarks/<benchmark>/skills/<benchmark>-context-compressor`
+9. Establish the identity baseline:
+   `uv run python scripts/run_benchmark.py --tasks tasks/<split> --job-name <benchmark>-<split>-identity-<timestamp> --mode identity --benchmark <benchmark>`
 
 The first run MUST always be identity baseline. Do not optimize before recording it.
 
@@ -136,10 +137,10 @@ Establish identity baselines separately for any split used in comparison. Do not
 Useful commands:
 
 ```bash
-python scripts/validate_skill.py benchmarks/hotpotqa/skills/hotpotqa-context-compressor
-python scripts/run_skill_script_smoke.py benchmarks/hotpotqa/skills/hotpotqa-context-compressor
-python scripts/run_benchmark.py --tasks tasks/smoke --job-name hotpotqa-smoke-identity --mode identity --benchmark hotpotqa
-python scripts/run_benchmark.py --tasks tasks/dev --job-name hotpotqa-dev-skill --mode skill --benchmark hotpotqa --skill-root benchmarks/hotpotqa/skills/hotpotqa-context-compressor
+uv run python scripts/validate_skill.py benchmarks/hotpotqa/skills/hotpotqa-context-compressor
+uv run python scripts/run_skill_script_smoke.py benchmarks/hotpotqa/skills/hotpotqa-context-compressor
+uv run python scripts/run_benchmark.py --tasks tasks/smoke --job-name hotpotqa-smoke-identity --mode identity --benchmark hotpotqa
+uv run python scripts/run_benchmark.py --tasks tasks/dev --job-name hotpotqa-dev-skill --mode skill --benchmark hotpotqa --skill-root benchmarks/hotpotqa/skills/hotpotqa-context-compressor
 ```
 
 ## Logging Results
