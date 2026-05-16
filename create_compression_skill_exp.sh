@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# Create a clean, narrow self-evolution workspace for one benchmark.
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+Usage:
+  create_compression_skill_exp.sh --benchmark <name> <exp_id>
+  create_compression_skill_exp.sh <exp_id> --benchmark <name>
+
+Options:
+  --benchmark <name>  Benchmark directory to copy, for example hotpotqa.
+  --force             Remove an existing destination before initializing.
+
+Example:
+  ./create_compression_skill_exp.sh --benchmark hotpotqa 3
+EOF
+}
+
+BENCHMARK=""
+EXP_ID=""
+FORCE=0
+
+while [[ "$#" -gt 0 ]]; do
+  case "$1" in
+    --benchmark)
+      if [[ "$#" -lt 2 ]]; then
+        echo "error: --benchmark requires a value." >&2
+        usage
+        exit 1
+      fi
+      BENCHMARK="$2"
+      shift 2
+      ;;
+    --force)
+      FORCE=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -*)
+      echo "error: unknown option: $1" >&2
+      usage
+      exit 1
+      ;;
+    *)
+      if [[ -n "${EXP_ID}" ]]; then
+        echo "error: extra argument: $1" >&2
+        usage
+        exit 1
+      fi
+      if [[ "$1" =~ ^[0-9]+$ ]]; then
+        EXP_ID="$1"
+        shift
+      else
+        echo "error: exp_id must be a non-negative integer, got: $1" >&2
+        usage
+        exit 1
+      fi
+      ;;
+  esac
+done
+
+if [[ -z "${BENCHMARK}" || -z "${EXP_ID}" ]]; then
+  echo "error: both --benchmark and exp_id are required." >&2
+  usage
+  exit 1
+fi
+
+if ! [[ "${BENCHMARK}" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
+  echo "error: invalid benchmark name: ${BENCHMARK}" >&2
+  exit 1
+fi
+
+readonly AGENT_LAB="${HOME}/Agent-lab"
+readonly SRC="${AGENT_LAB}/compression-skill"
+readonly DST="${AGENT_LAB}/compression-evolve-lab/compression-skill-exp-${BENCHMARK}-${EXP_ID}"
+
+if [[ ! -d "${SRC}/.git" ]]; then
+  echo "error: source repository not found: ${SRC}" >&2
+  exit 1
+fi
+
+if [[ ! -d "${SRC}/benchmarks/${BENCHMARK}" ]]; then
+  echo "error: benchmark does not exist in source repository: ${BENCHMARK}" >&2
+  exit 1
+fi
+
+if ! command -v rsync >/dev/null 2>&1; then
+  echo "error: rsync is required." >&2
+  exit 1
+fi
+
+if [[ -e "${DST}" ]]; then
+  if [[ "${FORCE}" -ne 1 ]]; then
+    echo "error: destination already exists: ${DST}" >&2
+    echo "       rerun with --force to replace it." >&2
+    exit 1
+  fi
+  rm -rf "${DST}"
+fi
+
+mkdir -p "${DST}/benchmarks" "${DST}/.claude"
+
+copy_dir() {
+  local from="$1"
+  local to="$2"
+  rsync -a \
+    --exclude '.git/' \
+    --exclude '.venv/' \
+    --exclude '.claude/worktrees/' \
+    --exclude '__pycache__/' \
+    --exclude '*.pyc' \
+    --exclude '*.pyo' \
+    --exclude '.DS_Store' \
+    --exclude '*.egg-info/' \
+    --exclude '.generated/' \
+    --exclude 'generated/' \
+    --exclude 'jobs/' \
+    --exclude 'run.log' \
+    --exclude 'results.tsv' \
+    "${from}" "${to}"
+}
+
+copy_dir "${SRC}/benchmarks/${BENCHMARK}/" "${DST}/benchmarks/${BENCHMARK}/"
+copy_dir "${SRC}/context_compression/" "${DST}/context_compression/"
+
+mkdir -p "${DST}/scripts"
+for script_name in \
+  build_compressor.py \
+  compare_results.py \
+  run_benchmark.py \
+  validate_generated_compressor.py \
+  validate_skill.py; do
+  if [[ -f "${SRC}/scripts/${script_name}" ]]; then
+    cp -p "${SRC}/scripts/${script_name}" "${DST}/scripts/${script_name}"
+  else
+    echo "error: required script missing: scripts/${script_name}" >&2
+    exit 1
+  fi
+done
+
+mkdir -p "${DST}/tasks"
+for split_dir in "${SRC}"/tasks/*; do
+  [[ -d "${split_dir}" ]] || continue
+  split_name="$(basename "${split_dir}")"
+  mkdir -p "${DST}/tasks/${split_name}"
+  found=0
+  for task_dir in "${split_dir}/${BENCHMARK}-"*; do
+    [[ -d "${task_dir}" ]] || continue
+    found=1
+    copy_dir "${task_dir}/" "${DST}/tasks/${split_name}/$(basename "${task_dir}")/"
+  done
+  if [[ "${found}" -eq 0 ]]; then
+    rmdir "${DST}/tasks/${split_name}"
+  fi
+done
+
+for name in .dockerignore .gitignore agent.py Dockerfile.base program.md pyproject.toml uv.lock; do
+  if [[ -f "${SRC}/${name}" ]]; then
+    cp -p "${SRC}/${name}" "${DST}/${name}"
+  else
+    echo "warning: optional source file missing, skipped: ${name}" >&2
+  fi
+done
+
+if [[ -f "${SRC}/.env" ]]; then
+  cp -p "${SRC}/.env" "${DST}/.env"
+else
+  echo "warning: ${SRC}/.env not found; OpenAI credentials must be provided separately." >&2
+fi
+
+cat >"${DST}/.claude/settings.local.json" <<'JSON'
+{
+  "autoMemoryEnabled": false,
+  "permissions": {
+    "defaultMode": "bypassPermissions",
+    "deny": [
+      "Skill"
+    ]
+  }
+}
+JSON
+
+cat >"${DST}/results.tsv" <<'EOF'
+commit	benchmark	split	mode	score	passed	task_input_tokens	compressor_tokens	fallback_rate	status	description
+EOF
+
+git -C "${DST}" init -b main
+git -C "${DST}" add -A
+git -C "${DST}" -c user.name="compression-skill-exp" -c user.email="compression-skill-exp@example.invalid" \
+  commit -m "initialize clean compression evolution environment"
+
+echo "Created clean self-evolution workspace: ${DST}"
+echo "Claude Code local settings disable skills and memory in: ${DST}/.claude/settings.local.json"

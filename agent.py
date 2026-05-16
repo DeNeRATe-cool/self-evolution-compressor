@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -108,18 +109,42 @@ def create_run_config(logs_dir: Path) -> RunConfig:
     skill_root = os.environ.get("COMPRESSOR_SKILL_ROOT")
     benchmark = os.environ.get("COMPRESSOR_BENCHMARK", "unknown")
     token_budget = int(os.environ.get("COMPRESSOR_TOKEN_BUDGET", "12000"))
+    generated_path = os.environ.get("COMPRESSOR_GENERATED_PATH")
+    compressor_impl = os.environ.get("COMPRESSOR_IMPL") or ("generated" if generated_path else "keyword")
+    generated_timeout_sec = float(os.environ.get("COMPRESSOR_GENERATED_TIMEOUT_SEC", "5"))
     trace_writer = TraceWriter(logs_dir)
     policy = None
     if mode == "skill" and skill_root:
         policy = compile_skill_package(skill_root, benchmark_name=benchmark, token_budget=token_budget)
         policy.save(logs_dir / "compiled_policy.json")
-    trace_writer.write_extra("compression_config.json", {"mode": mode, "skill_root": skill_root, "benchmark": benchmark})
+    if generated_path and Path(generated_path).exists():
+        generated_source = Path(generated_path)
+        shutil.copy2(generated_source, logs_dir / "generated_compressor.py")
+        generated_manifest = generated_source.with_name("compressor_manifest.json")
+        if generated_manifest.exists():
+            shutil.copy2(generated_manifest, logs_dir / "compressor_manifest.json")
+    trace_writer.write_extra(
+        "compression_config.json",
+        {
+            "mode": mode,
+            "skill_root": skill_root,
+            "benchmark": benchmark,
+            "compressor_impl": compressor_impl,
+            "generated_path": generated_path,
+            "token_budget": token_budget,
+        },
+    )
     return RunConfig(
         call_model_input_filter=build_call_model_input_filter(
             policy,
             mode=mode,
             model=MODEL,
             trace_writer=trace_writer,
+            compressor_impl=compressor_impl,
+            generated_path=generated_path,
+            benchmark=benchmark,
+            skill_root=skill_root,
+            generated_timeout_sec=generated_timeout_sec,
         )
     )
 

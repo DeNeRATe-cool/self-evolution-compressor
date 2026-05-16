@@ -53,6 +53,8 @@ class CompressionDecision(BaseModel):
     original_tokens: int
     compressed_tokens: int
     compressor_tokens: int = 0
+    compressor_runtime_ms: int = 0
+    compressor_impl: str = ""
     kept_item_ids: list[str] = Field(default_factory=list)
     dropped_item_ids: list[str] = Field(default_factory=list)
     summary_items: list[dict[str, Any]] = Field(default_factory=list)
@@ -66,6 +68,7 @@ class TokenLedger(BaseModel):
     original_input_tokens: int = 0
     compressed_input_tokens: int = 0
     compressor_tokens: int = 0
+    compressor_runtime_ms: int = 0
     fallback_calls: int = 0
 
     @property
@@ -77,6 +80,7 @@ class TokenLedger(BaseModel):
         self.original_input_tokens += decision.original_tokens
         self.compressed_input_tokens += decision.compressed_tokens
         self.compressor_tokens += decision.compressor_tokens
+        self.compressor_runtime_ms += decision.compressor_runtime_ms
         if decision.fallback_used:
             self.fallback_calls += 1
 
@@ -87,8 +91,8 @@ class TokenLedger(BaseModel):
             "compressed_input_tokens": self.compressed_input_tokens,
             "task_input_tokens": self.compressed_input_tokens,
             "compressor_tokens": self.compressor_tokens,
+            "compressor_runtime_ms": self.compressor_runtime_ms,
             "fallback_calls": self.fallback_calls,
             "fallback_rate": self.fallback_rate,
             "saved_input_tokens": self.original_input_tokens - self.compressed_input_tokens,
         }
-
