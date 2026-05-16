@@ -228,7 +228,7 @@ def _smoke_payload() -> dict[str, Any]:
         "token_budget": 500,
         "model": "gpt-5",
         "benchmark": "smoke",
-        "skill_root": "",
+        "generator_skill_root": "",
         "call_index": 1,
     }
 
@@ -280,13 +280,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Build a generated compressor from a benchmark generator skill package.")
     parser.add_argument("--benchmark", required=True)
     parser.add_argument("--generator-skill-root", type=Path, default=None)
-    parser.add_argument("--skill-root", type=Path, default=None, help="Backward-compatible alias for --generator-skill-root.")
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--base-dir", type=Path, default=Path(".generated/compressors"))
     parser.add_argument("--model", default=os.environ.get("OPENAI_MODEL", "gpt-5"))
     parser.add_argument("--template-only", action="store_true", help="Generate the built-in deterministic template without an LLM call.")
     args = parser.parse_args()
-    generator_skill_root = args.generator_skill_root or args.skill_root
+    generator_skill_root = args.generator_skill_root
     if generator_skill_root is None:
         parser.error("--generator-skill-root is required")
 
@@ -308,7 +307,6 @@ def main() -> int:
                 "benchmark": args.benchmark,
                 "skill_kind": "generator",
                 "generator_skill_root": str(generator_skill_root),
-                "skill_root": str(generator_skill_root),
                 "skill_hash": digest,
                 "builder": builder,
                 "builder_model": args.model,
@@ -329,7 +327,6 @@ def main() -> int:
         "benchmark": args.benchmark,
         "skill_kind": "generator",
         "generator_skill_root": str(generator_skill_root),
-        "skill_root": str(generator_skill_root),
         "skill_hash": digest,
         "builder": builder,
         "builder_model": args.model,

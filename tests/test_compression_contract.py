@@ -9,7 +9,6 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from context_compression.contracts import CompiledCompressionPolicy
 from context_compression.generated_compressor import FORBIDDEN_ATTRS
 from context_compression.runtime_filter import build_call_model_input_filter
 from context_compression.skill_loader import load_skill_package
@@ -23,7 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 class CompressionContractTests(unittest.TestCase):
     def test_identity_filter_preserves_input(self) -> None:
         data = SimpleNamespace(instructions="system", input=[{"role": "user", "content": "hello"}])
-        filter_fn = build_call_model_input_filter(None, mode="identity")
+        filter_fn = build_call_model_input_filter(mode="identity")
         result = asyncio.run(filter_fn(data))
         output = result["input"] if isinstance(result, dict) else result.input
         self.assertEqual(output, data.input)
@@ -31,24 +30,22 @@ class CompressionContractTests(unittest.TestCase):
     def test_identity_filter_reads_call_model_data_payload(self) -> None:
         model_data = SimpleNamespace(instructions="system", input=[{"role": "user", "content": "hello"}])
         data = SimpleNamespace(model_data=model_data, agent=None, context=None)
-        filter_fn = build_call_model_input_filter(None, mode="identity")
+        filter_fn = build_call_model_input_filter(mode="identity")
         result = asyncio.run(filter_fn(data))
         output = result["input"] if isinstance(result, dict) else result.input
         self.assertEqual(output, model_data.input)
 
-    def test_skill_filter_writes_ledger(self) -> None:
+    def test_generated_filter_writes_ledger(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             writer = TraceWriter(tmp)
-            policy = CompiledCompressionPolicy(
-                benchmark_name="fake",
-                skill_name="fake-skill",
-                description="Load when testing compression.",
-                token_budget=10,
-                keep_recent_items=2,
-            )
             items = [{"role": "user", "content": f"old stdout duplicate log {i}" * 20} for i in range(10)]
             data = SimpleNamespace(instructions="system", input=items)
-            filter_fn = build_call_model_input_filter(policy, mode="skill", trace_writer=writer)
+            filter_fn = build_call_model_input_filter(
+                mode="generated",
+                token_budget=10,
+                trace_writer=writer,
+                generated_path=str(Path(tmp) / "missing.py"),
+            )
             asyncio.run(filter_fn(data))
             self.assertTrue((Path(tmp) / "compression_trace.jsonl").exists())
             self.assertTrue((Path(tmp) / "token_ledger.json").exists())
@@ -73,19 +70,12 @@ def compress(payload: dict) -> dict:
 """
             )
             writer = TraceWriter(tmp)
-            policy = CompiledCompressionPolicy(
-                benchmark_name="fake",
-                skill_name="fake-skill",
-                description="Load when testing compression.",
-                token_budget=100,
-            )
             content = "Question: keep this. Output path: /task/answer.txt. " + ("irrelevant text. " * 400)
             data = SimpleNamespace(instructions="system", input=[{"role": "user", "content": content}])
             filter_fn = build_call_model_input_filter(
-                policy,
-                mode="skill",
+                mode="generated",
+                token_budget=100,
                 trace_writer=writer,
-                compressor_impl="generated",
                 generated_path=str(compressor),
             )
             result = asyncio.run(filter_fn(data))
@@ -98,19 +88,12 @@ def compress(payload: dict) -> dict:
             compressor = Path(tmp) / "compressor.py"
             compressor.write_text("def compress(payload: dict) -> dict:\n    return {'bad': True}\n")
             writer = TraceWriter(tmp)
-            policy = CompiledCompressionPolicy(
-                benchmark_name="fake",
-                skill_name="fake-skill",
-                description="Load when testing compression.",
-                token_budget=100,
-            )
             items = [{"role": "user", "content": "Question: keep this. " + ("noise " * 500)}]
             data = SimpleNamespace(instructions="system", input=items)
             filter_fn = build_call_model_input_filter(
-                policy,
-                mode="skill",
+                mode="generated",
+                token_budget=100,
                 trace_writer=writer,
-                compressor_impl="generated",
                 generated_path=str(compressor),
             )
             result = asyncio.run(filter_fn(data))
@@ -143,7 +126,7 @@ def compress(payload: dict) -> dict:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn('"kind": "generator"', result.stdout)
 
-    def test_generator_skill_validation_rejects_runtime_scripts(self) -> None:
+    def test_generator_skill_validation_rejects_scripts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = self._write_generator_skill(Path(tmp))
             scripts_dir = root / "scripts"
