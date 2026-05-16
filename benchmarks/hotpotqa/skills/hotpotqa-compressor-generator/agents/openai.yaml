@@ -1,0 +1,3 @@
+display_name: HotpotQA Compressor Generator
+short_description: Generate benchmark-specific context compressor modules for HotpotQA agent histories.
+default_prompt: Use this skill to generate a safe compressor.py that preserves HotpotQA task constraints and multi-hop evidence while reducing noisy history.

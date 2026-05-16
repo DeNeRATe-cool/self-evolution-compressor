@@ -1,4 +1,0 @@
-display_name: HotpotQA Context Compressor
-short_description: Preserve multi-hop QA evidence while compressing noisy agent history.
-default_prompt: Use this skill to compress HotpotQA task-agent history without losing question constraints or supporting evidence.
-
