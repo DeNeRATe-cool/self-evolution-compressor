@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from context_compression.generated_compressor import FORBIDDEN_ATTRS
+from context_compression.generated_compressor import FORBIDDEN_ATTRS, call_generated_compressor
 from context_compression.runtime_filter import build_call_model_input_filter
 from context_compression.skill_loader import load_skill_package
 from context_compression.trace import TraceWriter
@@ -168,6 +168,48 @@ def compress(payload: dict) -> dict:
             payload = json.loads(result.stdout[result.stdout.find("{") :])
             self.assertEqual(payload["skill_kind"], "generator")
             self.assertTrue((base_dir / "demo" / "latest" / "compressor.py").exists())
+
+    def test_template_only_builds_identity_compressor(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            root = self._write_generator_skill(tmp_path)
+            base_dir = tmp_path / "generated"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/build_compressor.py",
+                    "--benchmark",
+                    "demo",
+                    "--generator-skill-root",
+                    str(root),
+                    "--base-dir",
+                    str(base_dir),
+                    "--template-only",
+                ],
+                cwd=REPO_ROOT,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            payload = {
+                "instructions": "Keep all context for a baseline run.",
+                "input_items": [
+                    {"role": "user", "content": "first " + ("alpha " * 300)},
+                    {"role": "assistant", "content": "middle " + ("beta " * 300)},
+                    {"role": "user", "content": "last " + ("gamma " * 300)},
+                ],
+                "token_budget": 10,
+                "model": "gpt-5",
+                "benchmark": "demo",
+                "generator_skill_root": str(root),
+                "call_index": 1,
+            }
+            compressor = base_dir / "demo" / "latest" / "compressor.py"
+            compressed, _ = call_generated_compressor(compressor, payload, allow_identity=True)
+            self.assertEqual(compressed["compressed_input_items"], payload["input_items"])
+            self.assertEqual(compressed["dropped_item_ids"], [])
+            self.assertEqual(compressed["summary_items"], [])
 
     def test_builder_prompt_names_generated_validator_forbidden_attributes(self) -> None:
         for attr in sorted(FORBIDDEN_ATTRS):

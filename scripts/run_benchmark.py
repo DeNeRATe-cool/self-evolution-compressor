@@ -20,7 +20,7 @@ def main() -> int:
     parser.add_argument("--benchmark", default=None)
     parser.add_argument("--generated-path", default=None)
     parser.add_argument("--skip-build-compressor", action="store_true")
-    parser.add_argument("--template-compressor", action="store_true")
+    parser.add_argument("--template-compressor", action="store_true", help="Use the zero-cost identity template instead of calling the builder model.")
     args = parser.parse_args()
 
     env = os.environ.copy()
@@ -32,6 +32,8 @@ def main() -> int:
     if args.benchmark:
         env["COMPRESSOR_BENCHMARK"] = args.benchmark
     if args.mode == "generated":
+        if args.template_compressor:
+            env["COMPRESSOR_ALLOW_IDENTITY"] = "1"
         if not generator_skill_root or not args.benchmark:
             raise SystemExit("--mode generated requires --generator-skill-root and --benchmark")
         generated_path = args.generated_path

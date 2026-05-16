@@ -31,10 +31,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Validate a generated compressor module.")
     parser.add_argument("compressor", type=Path)
     parser.add_argument("--timeout-sec", type=float, default=5.0)
+    parser.add_argument("--allow-identity", action="store_true", help="Allow a compressor that returns all input items unchanged.")
     args = parser.parse_args()
     try:
         validate_generated_source(args.compressor)
-        result, runtime_ms = call_generated_compressor(args.compressor, _smoke_payload(), timeout_sec=args.timeout_sec)
+        result, runtime_ms = call_generated_compressor(
+            args.compressor,
+            _smoke_payload(),
+            timeout_sec=args.timeout_sec,
+            allow_identity=args.allow_identity,
+        )
     except GeneratedCompressorError as exc:
         print(f"invalid: {exc}")
         return 1

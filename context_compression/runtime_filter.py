@@ -21,6 +21,7 @@ class RuntimeCompressionState:
     trace_writer: TraceWriter | None = None
     generated_path: str | None = None
     generated_timeout_sec: float = 5.0
+    allow_identity_compressor: bool = False
     call_index: int = 0
 
 
@@ -64,6 +65,7 @@ def _compress_generated_input(
     model: str,
     call_index: int,
     timeout_sec: float,
+    allow_identity: bool,
 ) -> tuple[list[Any], CompressionDecision]:
     original_tokens = estimate_tokens({"instructions": instructions, "input": input_items}, model=model)
     if original_tokens <= token_budget:
@@ -93,7 +95,7 @@ def _compress_generated_input(
         "call_index": call_index,
     }
     try:
-        result, runtime_ms = call_generated_compressor(generated_path, payload, timeout_sec=timeout_sec)
+        result, runtime_ms = call_generated_compressor(generated_path, payload, timeout_sec=timeout_sec, allow_identity=allow_identity)
     except GeneratedCompressorError as exc:
         return input_items, _generated_fallback_decision(
             input_items,
@@ -138,6 +140,7 @@ def build_call_model_input_filter(
     benchmark: str = "unknown",
     generator_skill_root: str | None = None,
     generated_timeout_sec: float = 5.0,
+    allow_identity_compressor: bool = False,
 ) -> Callable[[Any], Any]:
     state = RuntimeCompressionState(
         mode=mode,
@@ -148,6 +151,7 @@ def build_call_model_input_filter(
         trace_writer=trace_writer,
         generated_path=generated_path,
         generated_timeout_sec=generated_timeout_sec,
+        allow_identity_compressor=allow_identity_compressor,
     )
 
     async def filter_fn(data: Any) -> Any:
@@ -180,6 +184,7 @@ def build_call_model_input_filter(
             model=state.model,
             call_index=state.call_index,
             timeout_sec=state.generated_timeout_sec,
+            allow_identity=state.allow_identity_compressor,
         )
         decision.original_tokens = original_tokens
         decision.compressed_tokens = estimate_tokens(
