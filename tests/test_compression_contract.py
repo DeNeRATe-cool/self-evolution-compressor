@@ -83,6 +83,37 @@ def compress(payload: dict) -> dict:
             self.assertLess(len(output[0]["content"]), len(content))
             self.assertIn("Output path", output[0]["content"])
 
+    def test_generated_filter_invokes_compressor_below_token_budget(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            compressor = Path(tmp) / "compressor.py"
+            compressor.write_text(
+                """
+def compress(payload: dict) -> dict:
+    items = list(payload["input_items"])
+    item = dict(items[0])
+    item["content"] = item["content"][:220]
+    return {
+        "compressed_input_items": [item],
+        "kept_item_ids": ["0:user"],
+        "dropped_item_ids": [],
+        "summary_items": [{"id": "0:user", "summary": "trimmed despite being under budget"}],
+        "rationale": "trimmed under-budget input",
+        "risk_level": "low",
+    }
+"""
+            )
+            content = "Question: keep this. Output path: /task/answer.txt. " + ("compressible text. " * 100)
+            data = SimpleNamespace(instructions="system", input=[{"role": "user", "content": content}])
+            filter_fn = build_call_model_input_filter(
+                mode="generated",
+                token_budget=999999,
+                generated_path=str(compressor),
+            )
+            result = asyncio.run(filter_fn(data))
+            output = result["input"] if isinstance(result, dict) else result.input
+            self.assertLess(len(output[0]["content"]), len(content))
+            self.assertIn("Output path", output[0]["content"])
+
     def test_generated_filter_falls_back_on_invalid_output(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             compressor = Path(tmp) / "compressor.py"

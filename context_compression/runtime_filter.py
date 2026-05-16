@@ -68,15 +68,6 @@ def _compress_generated_input(
     allow_identity: bool,
 ) -> tuple[list[Any], CompressionDecision]:
     original_tokens = estimate_tokens({"instructions": instructions, "input": input_items}, model=model)
-    if original_tokens <= token_budget:
-        return input_items, CompressionDecision(
-            call_index=call_index,
-            mode="generated",
-            original_tokens=original_tokens,
-            compressed_tokens=original_tokens,
-            kept_item_ids=[_item_id(i, item) for i, item in enumerate(input_items)],
-            rationale="Input is already within generated compressor budget; no compression applied.",
-        )
     if not generated_path or not Path(generated_path).exists():
         return input_items, _generated_fallback_decision(
             input_items,
