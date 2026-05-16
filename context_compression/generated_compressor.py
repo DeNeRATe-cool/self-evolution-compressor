@@ -159,7 +159,7 @@ def _protected_item_text(item: Any) -> str:
     return _text_of(item)
 
 
-def validate_compressor_output(result: Any, payload: dict[str, Any]) -> dict[str, Any]:
+def validate_compressor_output(result: Any, payload: dict[str, Any], *, allow_identity: bool = False) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise GeneratedCompressorError("compress() must return a JSON-like object")
     missing = REQUIRED_OUTPUT_KEYS - set(result)
@@ -185,8 +185,10 @@ def validate_compressor_output(result: Any, payload: dict[str, Any]) -> dict[str
         {"instructions": payload.get("instructions"), "input": compressed_items},
         model=str(payload.get("model") or "gpt-5"),
     )
-    if compressed_tokens >= original_tokens:
+    if compressed_tokens >= original_tokens and not allow_identity:
         raise GeneratedCompressorError("generated compressor did not reduce input tokens")
+    if compressed_tokens >= original_tokens and compressed_items != original_items:
+        raise GeneratedCompressorError("identity output is allowed only when all input items are returned unchanged")
 
     compressed_text = _text_of(compressed_items)
     for needle in _protected_needles(payload.get("instructions"), original_items):
@@ -195,7 +197,13 @@ def validate_compressor_output(result: Any, payload: dict[str, Any]) -> dict[str
     return result
 
 
-def call_generated_compressor(path: str | Path, payload: dict[str, Any], timeout_sec: float = 5.0) -> tuple[dict[str, Any], int]:
+def call_generated_compressor(
+    path: str | Path,
+    payload: dict[str, Any],
+    timeout_sec: float = 5.0,
+    *,
+    allow_identity: bool = False,
+) -> tuple[dict[str, Any], int]:
     module = load_generated_module(path)
     started = time.perf_counter()
     executor = ThreadPoolExecutor(max_workers=1)
@@ -209,4 +217,4 @@ def call_generated_compressor(path: str | Path, payload: dict[str, Any], timeout
         if future.done():
             executor.shutdown(wait=False, cancel_futures=True)
     runtime_ms = int((time.perf_counter() - started) * 1000)
-    return validate_compressor_output(raw, payload), runtime_ms
+    return validate_compressor_output(raw, payload, allow_identity=allow_identity), runtime_ms
