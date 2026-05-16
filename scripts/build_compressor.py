@@ -45,41 +45,15 @@ Hard requirements:
 """
 
 
-def _as_text(value: Any) -> str:
-    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
-
-
 def _template_source(benchmark: str, package_text: str) -> str:
     escaped_benchmark = json.dumps(benchmark)
-    escaped_skill = json.dumps(package_text[:6000])
+    escaped_skill = json.dumps(package_text[:1000])
     return f'''from __future__ import annotations
 
-import json
-import re
 from typing import Any
 
 BENCHMARK = {escaped_benchmark}
 SKILL_DIGEST = {escaped_skill}
-
-PIN_WORDS = {{
-    "answer", "output", "path", "file", "save", "required", "must", "verifier", "error",
-    "failed", "evidence", "supporting", "question", "title", "entity", "alias", "range",
-    "sheet", "formula", "format", "cell", "workbook"
-}}
-DROP_WORDS = {{"stdout", "stderr", "progress", "cache", "duplicate", "unrelated", "irrelevant"}}
-
-
-def _text(value: Any) -> str:
-    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
-
-
-def _item_text(item: Any) -> str:
-    if isinstance(item, dict):
-        for key in ("content", "output", "text"):
-            value = item.get(key)
-            if value:
-                return _text(value)
-    return _text(item)
 
 
 def _item_id(index: int, item: Any) -> str:
@@ -88,108 +62,15 @@ def _item_id(index: int, item: Any) -> str:
     return f"{{index}}:{{type(item).__name__}}"
 
 
-def _split_units(text: str) -> list[str]:
-    parts = re.split(r"(\\n\\s*\\n|(?<=[.!?])\\s+)", text)
-    units = [part.strip() for part in parts if part and part.strip()]
-    if len(units) <= 1:
-        units = [part.strip() for part in text.splitlines() if part.strip()]
-    return units or [text[:1000]]
-
-
-def _score(unit: str, query_terms: set[str]) -> int:
-    lower = unit.lower()
-    words = set(re.findall(r"[a-zA-Z0-9_'-]{{3,}}", lower))
-    score = len(words & query_terms)
-    score += sum(3 for word in PIN_WORDS if word in lower)
-    score -= sum(2 for word in DROP_WORDS if word in lower)
-    if re.search(r"\\[[^\\]]+\\]", unit):
-        score += 4
-    if any(mark in lower for mark in ["verifier", "traceback", "exception", "expected", "actual"]):
-        score += 5
-    return score
-
-
-def _compress_text(text: str, query_terms: set[str], max_chars: int) -> tuple[str, bool]:
-    if len(text) <= max_chars:
-        return text, False
-    units = _split_units(text)
-    ranked = sorted(enumerate(units), key=lambda pair: (_score(pair[1], query_terms), -pair[0]), reverse=True)
-    selected_ids = sorted(index for index, unit in ranked[:24] if _score(unit, query_terms) > 0)
-    protected_prefix = text[:200]
-    chunks = [protected_prefix]
-    for index in selected_ids:
-        unit = units[index]
-        if unit not in chunks:
-            chunks.append(unit)
-        if sum(len(chunk) for chunk in chunks) >= max_chars:
-            break
-    compressed = "\\n".join(chunks)
-    if len(compressed) >= len(text):
-        compressed = text[:max_chars]
-    return compressed[:max_chars], True
-
-
 def compress(payload: dict) -> dict:
     input_items = list(payload.get("input_items") or [])
-    instructions = payload.get("instructions") or ""
-    token_budget = int(payload.get("token_budget") or 12000)
-    text_blob = _text(instructions) + "\\n" + "\\n".join(_item_text(item)[:1200] for item in input_items[-4:])
-    query_terms = set(re.findall(r"[a-zA-Z0-9_'-]{{3,}}", text_blob.lower()))
-    if not input_items:
-        return {{
-            "compressed_input_items": [],
-            "kept_item_ids": [],
-            "dropped_item_ids": [],
-            "summary_items": [],
-            "rationale": "No input items to compress.",
-            "risk_level": "low",
-        }}
-
-    max_chars = max(800, token_budget * 3)
-    per_item_chars = max(500, max_chars // max(1, len(input_items)))
-    compressed_items = []
-    kept_item_ids = []
-    dropped_item_ids = []
-    summary_items = []
-    changed = False
-
-    for index, item in enumerate(input_items):
-        item_id = _item_id(index, item)
-        text = _item_text(item)
-        keep_exact = index == 0 or index >= len(input_items) - 2
-        if keep_exact and len(text) <= per_item_chars * 2:
-            compressed_items.append(item)
-            kept_item_ids.append(item_id)
-            continue
-        compressed_text, item_changed = _compress_text(text, query_terms, per_item_chars)
-        changed = changed or item_changed
-        kept_item_ids.append(item_id)
-        if item_changed:
-            summary_items.append({{"id": item_id, "summary": compressed_text[:700]}})
-        if isinstance(item, dict):
-            new_item = dict(item)
-            if "content" in new_item:
-                new_item["content"] = compressed_text
-            elif "output" in new_item:
-                new_item["output"] = compressed_text
-            else:
-                new_item["content"] = compressed_text
-            compressed_items.append(new_item)
-        else:
-            compressed_items.append(compressed_text)
-
-    if not changed and len(input_items) > 3:
-        compressed_items = input_items[:1] + input_items[-2:]
-        dropped_item_ids = [_item_id(i, item) for i, item in enumerate(input_items[1:-2], start=1)]
-        summary_items.append({{"summary": "Dropped older low-signal middle items after preserving first and recent context."}})
-
     return {{
-        "compressed_input_items": compressed_items,
-        "kept_item_ids": kept_item_ids,
-        "dropped_item_ids": dropped_item_ids,
-        "summary_items": summary_items,
-        "rationale": "Compressed long context using skill-derived protected cues and sentence/passage scoring.",
-        "risk_level": "medium" if dropped_item_ids else "low",
+        "compressed_input_items": input_items,
+        "kept_item_ids": [_item_id(index, item) for index, item in enumerate(input_items)],
+        "dropped_item_ids": [],
+        "summary_items": [],
+        "rationale": "Identity template returned the full input history unchanged.",
+        "risk_level": "low",
     }}
 '''
 
@@ -263,13 +144,13 @@ async def _generate_with_agent(benchmark: str, package_text: str, model: str) ->
     return source, usage
 
 
-def _write_outputs(out_dir: Path, latest_dir: Path, source: str, manifest: dict[str, Any]) -> Path:
+def _write_outputs(out_dir: Path, latest_dir: Path, source: str, manifest: dict[str, Any], *, allow_identity: bool = False) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     latest_dir.mkdir(parents=True, exist_ok=True)
     compressor_path = out_dir / "compressor.py"
     compressor_path.write_text(source)
     validate_generated_source(compressor_path)
-    call_generated_compressor(compressor_path, _smoke_payload())
+    call_generated_compressor(compressor_path, _smoke_payload(), allow_identity=allow_identity)
     (out_dir / "compressor_manifest.json").write_text(json.dumps(manifest, indent=2))
     shutil.copy2(compressor_path, latest_dir / "compressor.py")
     shutil.copy2(out_dir / "compressor_manifest.json", latest_dir / "compressor_manifest.json")
@@ -283,7 +164,7 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--base-dir", type=Path, default=Path(".generated/compressors"))
     parser.add_argument("--model", default=os.environ.get("OPENAI_MODEL", "gpt-5"))
-    parser.add_argument("--template-only", action="store_true", help="Generate the built-in deterministic template without an LLM call.")
+    parser.add_argument("--template-only", action="store_true", help="Generate a zero-cost identity compressor without an LLM call.")
     args = parser.parse_args()
     generator_skill_root = args.generator_skill_root
     if generator_skill_root is None:
@@ -296,7 +177,7 @@ def main() -> int:
     usage = {"input_tokens": 0, "output_tokens": 0}
     if args.template_only:
         source = _template_source(args.benchmark, package_text)
-        builder = "template"
+        builder = "identity-template"
     else:
         builder = "openai-agents-sdk"
         source = ""
@@ -312,6 +193,7 @@ def main() -> int:
                 "builder_model": args.model,
                 "builder_input_tokens": usage["input_tokens"],
                 "builder_output_tokens": usage["output_tokens"],
+                "allow_identity": False,
                 "builder_attempt": attempt,
             }
             try:
@@ -332,8 +214,9 @@ def main() -> int:
         "builder_model": args.model,
         "builder_input_tokens": usage["input_tokens"],
         "builder_output_tokens": usage["output_tokens"],
+        "allow_identity": args.template_only,
     }
-    compressor_path = _write_outputs(out_dir, latest_dir, source, manifest)
+    compressor_path = _write_outputs(out_dir, latest_dir, source, manifest, allow_identity=args.template_only)
     print(json.dumps({"status": "ok", "compressor_path": str(compressor_path), "latest": str(latest_dir / "compressor.py"), **manifest}, indent=2))
     return 0
 

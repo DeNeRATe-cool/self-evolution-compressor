@@ -111,6 +111,7 @@ def create_run_config(logs_dir: Path) -> RunConfig:
     token_budget = int(os.environ.get("COMPRESSOR_TOKEN_BUDGET", "12000"))
     generated_path = os.environ.get("COMPRESSOR_GENERATED_PATH")
     generated_timeout_sec = float(os.environ.get("COMPRESSOR_GENERATED_TIMEOUT_SEC", "5"))
+    allow_identity_compressor = os.environ.get("COMPRESSOR_ALLOW_IDENTITY", "0") == "1"
     trace_writer = TraceWriter(logs_dir)
     if generated_path and Path(generated_path).exists():
         generated_source = Path(generated_path)
@@ -126,6 +127,7 @@ def create_run_config(logs_dir: Path) -> RunConfig:
             "benchmark": benchmark,
             "generated_path": generated_path,
             "token_budget": token_budget,
+            "allow_identity_compressor": allow_identity_compressor,
         },
     )
     return RunConfig(
@@ -138,6 +140,7 @@ def create_run_config(logs_dir: Path) -> RunConfig:
             benchmark=benchmark,
             generator_skill_root=generator_skill_root,
             generated_timeout_sec=generated_timeout_sec,
+            allow_identity_compressor=allow_identity_compressor,
         )
     )
 
