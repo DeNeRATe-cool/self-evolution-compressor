@@ -1,15 +1,23 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
 from context_compression.contracts import CompiledCompressionPolicy
+from context_compression.generated_compressor import FORBIDDEN_ATTRS
 from context_compression.runtime_filter import build_call_model_input_filter
 from context_compression.skill_loader import load_skill_package
 from context_compression.trace import TraceWriter
+from scripts.build_compressor import BUILDER_PROMPT
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 class CompressionContractTests(unittest.TestCase):
@@ -45,6 +53,72 @@ class CompressionContractTests(unittest.TestCase):
             self.assertTrue((Path(tmp) / "compression_trace.jsonl").exists())
             self.assertTrue((Path(tmp) / "token_ledger.json").exists())
 
+    def test_generated_filter_compresses_single_large_item(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            compressor = Path(tmp) / "compressor.py"
+            compressor.write_text(
+                """
+def compress(payload: dict) -> dict:
+    items = list(payload["input_items"])
+    item = dict(items[0])
+    item["content"] = item["content"][:400]
+    return {
+        "compressed_input_items": [item],
+        "kept_item_ids": ["0:user"],
+        "dropped_item_ids": [],
+        "summary_items": [{"id": "0:user", "summary": item["content"]}],
+        "rationale": "trimmed one large item",
+        "risk_level": "low",
+    }
+"""
+            )
+            writer = TraceWriter(tmp)
+            policy = CompiledCompressionPolicy(
+                benchmark_name="fake",
+                skill_name="fake-skill",
+                description="Load when testing compression.",
+                token_budget=100,
+            )
+            content = "Question: keep this. Output path: /task/answer.txt. " + ("irrelevant text. " * 400)
+            data = SimpleNamespace(instructions="system", input=[{"role": "user", "content": content}])
+            filter_fn = build_call_model_input_filter(
+                policy,
+                mode="skill",
+                trace_writer=writer,
+                compressor_impl="generated",
+                generated_path=str(compressor),
+            )
+            result = asyncio.run(filter_fn(data))
+            output = result["input"] if isinstance(result, dict) else result.input
+            self.assertLess(len(output[0]["content"]), len(content))
+            self.assertIn("Output path", output[0]["content"])
+
+    def test_generated_filter_falls_back_on_invalid_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            compressor = Path(tmp) / "compressor.py"
+            compressor.write_text("def compress(payload: dict) -> dict:\n    return {'bad': True}\n")
+            writer = TraceWriter(tmp)
+            policy = CompiledCompressionPolicy(
+                benchmark_name="fake",
+                skill_name="fake-skill",
+                description="Load when testing compression.",
+                token_budget=100,
+            )
+            items = [{"role": "user", "content": "Question: keep this. " + ("noise " * 500)}]
+            data = SimpleNamespace(instructions="system", input=items)
+            filter_fn = build_call_model_input_filter(
+                policy,
+                mode="skill",
+                trace_writer=writer,
+                compressor_impl="generated",
+                generated_path=str(compressor),
+            )
+            result = asyncio.run(filter_fn(data))
+            output = result["input"] if isinstance(result, dict) else result.input
+            self.assertEqual(output, items)
+            ledger = (Path(tmp) / "token_ledger.json").read_text()
+            self.assertIn('"fallback_calls": 1', ledger)
+
     def test_skill_loader_rejects_clutter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "demo-skill"
@@ -55,6 +129,102 @@ class CompressionContractTests(unittest.TestCase):
             (root / "README.md").write_text("nope")
             with self.assertRaises(ValueError):
                 load_skill_package(root)
+
+    def test_generator_skill_validation_accepts_small_scriptless_package(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._write_generator_skill(Path(tmp))
+            result = subprocess.run(
+                [sys.executable, "scripts/validate_skill.py", "--kind", "generator", str(root)],
+                cwd=REPO_ROOT,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('"kind": "generator"', result.stdout)
+
+    def test_generator_skill_validation_rejects_runtime_scripts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._write_generator_skill(Path(tmp))
+            scripts_dir = root / "scripts"
+            scripts_dir.mkdir()
+            (scripts_dir / "helper.py").write_text("print('not allowed')\n")
+            result = subprocess.run(
+                [sys.executable, "scripts/validate_skill.py", "--kind", "generator", str(root)],
+                cwd=REPO_ROOT,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("scripts", result.stdout + result.stderr)
+
+    def test_build_compressor_accepts_generator_skill_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            root = self._write_generator_skill(tmp_path)
+            base_dir = tmp_path / "generated"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/build_compressor.py",
+                    "--benchmark",
+                    "demo",
+                    "--generator-skill-root",
+                    str(root),
+                    "--base-dir",
+                    str(base_dir),
+                    "--template-only",
+                ],
+                cwd=REPO_ROOT,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            payload = json.loads(result.stdout[result.stdout.find("{") :])
+            self.assertEqual(payload["skill_kind"], "generator")
+            self.assertTrue((base_dir / "demo" / "latest" / "compressor.py").exists())
+
+    def test_builder_prompt_names_generated_validator_forbidden_attributes(self) -> None:
+        for attr in sorted(FORBIDDEN_ATTRS):
+            self.assertIn(attr, BUILDER_PROMPT)
+
+    def test_builder_prompt_requires_exact_protected_prefixes(self) -> None:
+        self.assertIn("first 160", BUILDER_PROMPT)
+        self.assertIn("contiguous", BUILDER_PROMPT)
+        self.assertIn("content/output/text", BUILDER_PROMPT)
+
+    @staticmethod
+    def _write_generator_skill(base: Path) -> Path:
+        root = base / "demo-compressor-generator"
+        (root / "assets").mkdir(parents=True)
+        (root / "references").mkdir()
+        (root / "SKILL.md").write_text(
+            '---\n'
+            'name: demo-compressor-generator\n'
+            'description: "Load when generating a benchmark context compressor for tests."\n'
+            '---\n\n'
+            '# Demo Generator\n\n'
+            'Generate a compressor that preserves current instructions, output paths, verifier feedback, and recent tool results.\n'
+        )
+        (root / "assets" / "output_schema.json").write_text(
+            json.dumps(
+                {
+                    "type": "object",
+                    "required": [
+                        "compressed_input_items",
+                        "kept_item_ids",
+                        "dropped_item_ids",
+                        "summary_items",
+                        "rationale",
+                        "risk_level",
+                    ],
+                }
+            )
+        )
+        (root / "references" / "rules.md").write_text("Keep exact task-critical evidence and summarize older noise.\n")
+        return root
 
 
 if __name__ == "__main__":

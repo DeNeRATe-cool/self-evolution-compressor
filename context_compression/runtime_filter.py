@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from .contracts import CompiledCompressionPolicy, CompressionDecision
+from .generated_compressor import GeneratedCompressorError, call_generated_compressor
 from .token_counter import estimate_tokens
 from .trace import TraceWriter
 
@@ -16,6 +18,9 @@ class RuntimeCompressionState:
     mode: str
     model: str
     trace_writer: TraceWriter | None = None
+    compressor_impl: str = "keyword"
+    generated_path: str | None = None
+    generated_timeout_sec: float = 5.0
     call_index: int = 0
 
 
@@ -127,6 +132,94 @@ def _compress_input(
     return compressed, decision
 
 
+def _generated_fallback_decision(
+    input_items: list[Any],
+    *,
+    call_index: int,
+    original_tokens: int,
+    rationale: str,
+) -> CompressionDecision:
+    return CompressionDecision(
+        call_index=call_index,
+        mode="skill",
+        original_tokens=original_tokens,
+        compressed_tokens=original_tokens,
+        compressor_impl="generated",
+        kept_item_ids=[_item_id(i, item) for i, item in enumerate(input_items)],
+        fallback_used=True,
+        risk_level="medium",
+        rationale=rationale,
+    )
+
+
+def _compress_generated_input(
+    input_items: list[Any],
+    *,
+    instructions: str | None,
+    generated_path: str | None,
+    benchmark: str,
+    skill_root: str | None,
+    token_budget: int,
+    model: str,
+    call_index: int,
+    timeout_sec: float,
+) -> tuple[list[Any], CompressionDecision]:
+    original_tokens = estimate_tokens({"instructions": instructions, "input": input_items}, model=model)
+    if original_tokens <= token_budget:
+        return input_items, CompressionDecision(
+            call_index=call_index,
+            mode="skill",
+            original_tokens=original_tokens,
+            compressed_tokens=original_tokens,
+            compressor_impl="generated",
+            kept_item_ids=[_item_id(i, item) for i, item in enumerate(input_items)],
+            rationale="Input is already within generated compressor budget; no compression applied.",
+        )
+    if not generated_path or not Path(generated_path).exists():
+        return input_items, _generated_fallback_decision(
+            input_items,
+            call_index=call_index,
+            original_tokens=original_tokens,
+            rationale="Fallback to identity because generated compressor path is missing.",
+        )
+
+    payload = {
+        "instructions": instructions,
+        "input_items": input_items,
+        "token_budget": token_budget,
+        "model": model,
+        "benchmark": benchmark,
+        "skill_root": skill_root,
+        "call_index": call_index,
+    }
+    try:
+        result, runtime_ms = call_generated_compressor(generated_path, payload, timeout_sec=timeout_sec)
+    except GeneratedCompressorError as exc:
+        return input_items, _generated_fallback_decision(
+            input_items,
+            call_index=call_index,
+            original_tokens=original_tokens,
+            rationale=f"Fallback to identity because generated compressor failed: {exc}",
+        )
+
+    compressed_items = list(result["compressed_input_items"])
+    compressed_tokens = estimate_tokens({"instructions": instructions, "input": compressed_items}, model=model)
+    decision = CompressionDecision(
+        call_index=call_index,
+        mode="skill",
+        original_tokens=original_tokens,
+        compressed_tokens=compressed_tokens,
+        compressor_impl="generated",
+        compressor_runtime_ms=runtime_ms,
+        kept_item_ids=[str(x) for x in result.get("kept_item_ids", [])],
+        dropped_item_ids=[str(x) for x in result.get("dropped_item_ids", [])],
+        summary_items=list(result.get("summary_items", [])),
+        risk_level=result.get("risk_level", "medium"),
+        rationale=result.get("rationale", "Generated compressor applied."),
+    )
+    return compressed_items, decision
+
+
 def _model_input_data(instructions: str | None, input_items: list[Any]) -> Any:
     try:
         from agents.run_config import ModelInputData
@@ -142,8 +235,21 @@ def build_call_model_input_filter(
     mode: str = "skill",
     model: str = "gpt-5",
     trace_writer: TraceWriter | None = None,
+    compressor_impl: str = "keyword",
+    generated_path: str | None = None,
+    benchmark: str = "unknown",
+    skill_root: str | None = None,
+    generated_timeout_sec: float = 5.0,
 ) -> Callable[[Any], Any]:
-    state = RuntimeCompressionState(policy=policy, mode=mode, model=model, trace_writer=trace_writer)
+    state = RuntimeCompressionState(
+        policy=policy,
+        mode=mode,
+        model=model,
+        trace_writer=trace_writer,
+        compressor_impl=compressor_impl,
+        generated_path=generated_path,
+        generated_timeout_sec=generated_timeout_sec,
+    )
 
     async def filter_fn(data: Any) -> Any:
         state.call_index += 1
@@ -158,6 +264,7 @@ def build_call_model_input_filter(
                 mode="identity",
                 original_tokens=original_tokens,
                 compressed_tokens=original_tokens,
+                compressor_impl="identity",
                 kept_item_ids=[_item_id(i, item) for i, item in enumerate(input_items)],
                 rationale="Identity compressor mode.",
             )
@@ -165,7 +272,22 @@ def build_call_model_input_filter(
                 state.trace_writer.record(decision)
             return _model_input_data(instructions, input_items)
 
-        compressed_items, decision = _compress_input(input_items, state.policy, state.model, state.call_index)
+        if state.compressor_impl == "generated":
+            token_budget = state.policy.token_budget if state.policy else 12000
+            compressed_items, decision = _compress_generated_input(
+                input_items,
+                instructions=instructions,
+                generated_path=state.generated_path,
+                benchmark=benchmark,
+                skill_root=skill_root,
+                token_budget=token_budget,
+                model=state.model,
+                call_index=state.call_index,
+                timeout_sec=state.generated_timeout_sec,
+            )
+        else:
+            compressed_items, decision = _compress_input(input_items, state.policy, state.model, state.call_index)
+            decision.compressor_impl = "keyword"
         decision.original_tokens = original_tokens
         decision.compressed_tokens = estimate_tokens(
             {"instructions": instructions, "input": compressed_items},
