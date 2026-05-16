@@ -22,7 +22,7 @@ def _smoke_payload() -> dict:
         "token_budget": 500,
         "model": "gpt-5",
         "benchmark": "smoke",
-        "skill_root": "",
+        "generator_skill_root": "",
         "call_index": 1,
     }
 

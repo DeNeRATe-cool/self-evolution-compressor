@@ -42,8 +42,6 @@ def _kind_for(path: Path, root: Path) -> str | None:
         return "skill"
     if rel.parts[0] == "references":
         return "reference"
-    if rel.parts[0] == "scripts":
-        return "script"
     if rel.parts[0] == "assets":
         return "asset"
     if rel.as_posix() == "agents/openai.yaml":
@@ -84,7 +82,7 @@ def load_skill_package(root: str | Path) -> SkillPackage:
         if kind is None:
             raise SkillValidationError(f"Unexpected file in skill package: {path.relative_to(root)}")
         rel = path.relative_to(root).as_posix()
-        if kind in {"reference", "script", "agent_metadata"}:
+        if kind in {"reference", "agent_metadata"}:
             content = path.read_text(errors="replace")
         else:
             content = None
@@ -101,4 +99,3 @@ def load_skill_package(root: str | Path) -> SkillPackage:
 
 def validate_skill_package(root: str | Path) -> None:
     load_skill_package(root)
-
