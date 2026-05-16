@@ -12,7 +12,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from context_compression import build_call_model_input_filter, compile_skill_package
+from context_compression import build_call_model_input_filter
 from context_compression.trace import TraceWriter
 
 try:
@@ -106,17 +106,12 @@ def create_agent(environment: BaseEnvironment) -> Agent:
 
 def create_run_config(logs_dir: Path) -> RunConfig:
     mode = os.environ.get("COMPRESSOR_MODE", "identity")
-    skill_root = os.environ.get("COMPRESSOR_SKILL_ROOT")
+    generator_skill_root = os.environ.get("COMPRESSOR_GENERATOR_SKILL_ROOT")
     benchmark = os.environ.get("COMPRESSOR_BENCHMARK", "unknown")
     token_budget = int(os.environ.get("COMPRESSOR_TOKEN_BUDGET", "12000"))
     generated_path = os.environ.get("COMPRESSOR_GENERATED_PATH")
-    compressor_impl = os.environ.get("COMPRESSOR_IMPL") or ("generated" if generated_path else "keyword")
     generated_timeout_sec = float(os.environ.get("COMPRESSOR_GENERATED_TIMEOUT_SEC", "5"))
     trace_writer = TraceWriter(logs_dir)
-    policy = None
-    if mode == "skill" and skill_root:
-        policy = compile_skill_package(skill_root, benchmark_name=benchmark, token_budget=token_budget)
-        policy.save(logs_dir / "compiled_policy.json")
     if generated_path and Path(generated_path).exists():
         generated_source = Path(generated_path)
         shutil.copy2(generated_source, logs_dir / "generated_compressor.py")
@@ -127,23 +122,21 @@ def create_run_config(logs_dir: Path) -> RunConfig:
         "compression_config.json",
         {
             "mode": mode,
-            "skill_root": skill_root,
+            "generator_skill_root": generator_skill_root,
             "benchmark": benchmark,
-            "compressor_impl": compressor_impl,
             "generated_path": generated_path,
             "token_budget": token_budget,
         },
     )
     return RunConfig(
         call_model_input_filter=build_call_model_input_filter(
-            policy,
             mode=mode,
             model=MODEL,
+            token_budget=token_budget,
             trace_writer=trace_writer,
-            compressor_impl=compressor_impl,
             generated_path=generated_path,
             benchmark=benchmark,
-            skill_root=skill_root,
+            generator_skill_root=generator_skill_root,
             generated_timeout_sec=generated_timeout_sec,
         )
     )

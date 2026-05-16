@@ -69,8 +69,8 @@ Repeat this loop until the human interrupts:
    `uv run python scripts/build_compressor.py --benchmark spreadsheetbench --generator-skill-root benchmarks/spreadsheetbench/skills/spreadsheetbench-compressor-generator`
 8. Validate the generated compressor:
    `uv run python scripts/validate_generated_compressor.py .generated/compressors/spreadsheetbench/latest/compressor.py`
-9. Run the benchmark in skill mode with a unique job name:
-   `uv run python scripts/run_benchmark.py --tasks tasks/<split> --job-name spreadsheetbench-<split>-skill-<timestamp> --mode skill --benchmark spreadsheetbench --generator-skill-root benchmarks/spreadsheetbench/skills/spreadsheetbench-compressor-generator`
+9. Run the benchmark in generated-compressor mode with a unique job name:
+   `uv run python scripts/run_benchmark.py --tasks tasks/<split> --job-name spreadsheetbench-<split>-generated-<timestamp> --mode generated --benchmark spreadsheetbench --generator-skill-root benchmarks/spreadsheetbench/skills/spreadsheetbench-compressor-generator`
 10. Compare against the best retained run:
     `uv run python scripts/compare_results.py jobs/<candidate> --best jobs/<best>`
 11. Keep or discard using the rules below.
@@ -135,3 +135,9 @@ Prefer generated compressors that drop or summarize:
 - sheets or ranges proven irrelevant by later evidence
 
 Improve one general failure mode per iteration. If the exact failed sample disappeared, the change should still help SpreadsheetBench-style workbook editing tasks.
+
+## NEVER STOP
+
+NEVER STOP: Once the experiment loop has begun (after the initial setup), do NOT pause to ask the human if you should continue. Do NOT ask "should I keep going?" or "is this a good stopping point?". The human might be asleep, or gone from a computer and expects you to continue working indefinitely until you are manually stopped. You are autonomous. If you run out of ideas, think harder — read papers referenced in the code, re-read the in-scope files for new angles, try combining previous near-misses, try more radical architectural changes. The loop runs until the human interrupts you, period.
+
+As an example use case, a user might leave you running while they sleep. If each experiment takes you ~5 minutes then you can run approx 12/hour, for a total of about 100 over the duration of the average human sleep. The user then wakes up to experimental results, all completed by you while they slept!

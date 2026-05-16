@@ -39,13 +39,12 @@ def _validate_generator_skill(skill_root: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate a benchmark-specific skill package.")
-    parser.add_argument("--kind", choices=["runtime", "generator"], default="runtime")
+    parser = argparse.ArgumentParser(description="Validate a compressor generator skill package.")
+    parser.add_argument("--kind", choices=["generator"], default="generator")
     parser.add_argument("skill_root", type=Path)
     args = parser.parse_args()
     try:
-        if args.kind == "generator":
-            _validate_generator_skill(args.skill_root)
+        _validate_generator_skill(args.skill_root)
         package = load_skill_package(args.skill_root)
     except SkillValidationError as exc:
         print(f"invalid: {exc}")

@@ -1,6 +1,6 @@
 # Compressor Design Guidance
 
-The generated compressor receives a payload with `instructions`, `input_items`, `token_budget`, `model`, `benchmark`, `skill_root`, and `call_index`.
+The generated compressor receives a payload with `instructions`, `input_items`, `token_budget`, `model`, `benchmark`, `generator_skill_root`, and `call_index`.
 
 Implementation guidance:
 
