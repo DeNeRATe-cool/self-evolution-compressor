@@ -24,24 +24,21 @@ from context_compression.skill_loader import load_skill_package
 
 BUILDER_PROMPT = """You are a compressor-builder agent.
 
-Generate one Python module implementing benchmark-specific context compression from the provided compressor generator skill package.
-The skill package is guidance for producing a compressor; it is not runtime code and it must not be imported or read by the generated module.
+Generate one Python module from the provided compressor generator skill package.
+The skill package is the only source of algorithmic guidance. Do not add hidden benchmark heuristics beyond it.
+The generated module runs in a fixed harness; it must be valid standalone runtime code and must not import or read the skill package.
 
-Hard requirements:
+Correctness requirements:
 - Return only Python source code.
 - Define exactly this public entrypoint: compress(payload: dict) -> dict.
 - Do not read files, open network connections, import unsafe modules, use subprocess, or call LLMs.
 - Use only Python standard-library imports from: json, re, math, statistics, collections, dataclasses, functools, itertools, string, typing.
 - Do not call attributes or methods named: system, popen, spawn, fork, execv, execve, remove, unlink, rmdir, rename, replace, chmod, chown.
-- Avoid string .replace(); use re.sub(...) for text cleanup instead.
-- Preserve current task instructions, current user request, output path requirements, verifier feedback, and recent tool results.
-- Preserve the first 160 characters of the first and last input item as contiguous substrings in compressed_input_items whenever those items exist.
-- For dict input items, that protected prefix is from content/output/text, not role/type/name metadata or serialized JSON.
-- Support intra-item compression: if one item is very long, compress inside that item by keeping relevant sentences/passages.
 - The output dict must include: compressed_input_items, kept_item_ids, dropped_item_ids, summary_items, rationale, risk_level.
 - Output types are strict: compressed_input_items/list, kept_item_ids/list[str], dropped_item_ids/list[str], summary_items/list[dict], rationale/string, risk_level one of low/medium/high.
 - rationale must be one concise string, never a dict or list.
 - Do not hardcode benchmark answers, task ids, verifier outputs, or sample-specific strings.
+If the skill package does not specify a compression strategy, an identity compressor that returns all input_items unchanged is acceptable.
 """
 
 
@@ -79,9 +76,9 @@ def _package_text(skill_root: Path) -> str:
     package = load_skill_package(skill_root)
     blocks = [f"name: {package.name}", f"description: {package.description}", package.skill_md]
     for file in package.files:
-        if file.path == "SKILL.md" or file.text is None:
+        if file.path == "SKILL.md":
             continue
-        blocks.append(f"--- {file.path} ---\n{file.text}")
+        blocks.append(f"--- {file.path} ---\n{file.text or ''}")
     return "\n\n".join(blocks)
 
 

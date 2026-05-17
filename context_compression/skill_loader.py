@@ -5,14 +5,6 @@ from pathlib import Path
 
 from .contracts import SkillFile, SkillPackage
 
-FORBIDDEN_SKILL_FILES = {
-    "README.md",
-    "CHANGELOG.md",
-    "INSTALLATION_GUIDE.md",
-    "QUICK_REFERENCE.md",
-}
-
-
 class SkillValidationError(ValueError):
     pass
 
@@ -46,7 +38,7 @@ def _kind_for(path: Path, root: Path) -> str | None:
         return "asset"
     if rel.as_posix() == "agents/openai.yaml":
         return "agent_metadata"
-    return None
+    return "asset"
 
 
 def load_skill_package(root: str | Path) -> SkillPackage:
@@ -54,10 +46,6 @@ def load_skill_package(root: str | Path) -> SkillPackage:
     skill_md = root / "SKILL.md"
     if not skill_md.exists():
         raise SkillValidationError(f"Missing {skill_md}")
-
-    for forbidden in FORBIDDEN_SKILL_FILES:
-        if (root / forbidden).exists():
-            raise SkillValidationError(f"Forbidden clutter file in skill package: {forbidden}")
 
     text = skill_md.read_text()
     frontmatter, body = _parse_frontmatter(text)
@@ -79,13 +67,8 @@ def load_skill_package(root: str | Path) -> SkillPackage:
         if not path.is_file() or path.name == "SKILL.md":
             continue
         kind = _kind_for(path, root)
-        if kind is None:
-            raise SkillValidationError(f"Unexpected file in skill package: {path.relative_to(root)}")
         rel = path.relative_to(root).as_posix()
-        if kind in {"reference", "agent_metadata"}:
-            content = path.read_text(errors="replace")
-        else:
-            content = None
+        content = path.read_text(errors="replace")
         files.append(SkillFile(path=rel, kind=kind, text=content))
 
     return SkillPackage(

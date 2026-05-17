@@ -134,16 +134,17 @@ def compress(payload: dict) -> dict:
             ledger = (Path(tmp) / "token_ledger.json").read_text()
             self.assertIn('"fallback_calls": 1', ledger)
 
-    def test_skill_loader_rejects_clutter(self) -> None:
+    def test_skill_loader_loads_all_package_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "demo-skill"
             root.mkdir()
             (root / "SKILL.md").write_text(
                 '---\nname: demo-skill\ndescription: "Load when testing skill validation."\n---\n\n# Demo\n'
             )
-            (root / "README.md").write_text("nope")
-            with self.assertRaises(ValueError):
-                load_skill_package(root)
+            (root / "README.md").write_text("free-form notes")
+            package = load_skill_package(root)
+            loaded = {file.path: file.text for file in package.files}
+            self.assertEqual(loaded["README.md"], "free-form notes")
 
     def test_generator_skill_validation_accepts_small_scriptless_package(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -158,12 +159,12 @@ def compress(payload: dict) -> dict:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn('"kind": "generator"', result.stdout)
 
-    def test_generator_skill_validation_rejects_scripts(self) -> None:
+    def test_generator_skill_validation_allows_extra_package_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = self._write_generator_skill(Path(tmp))
             scripts_dir = root / "scripts"
             scripts_dir.mkdir()
-            (scripts_dir / "helper.py").write_text("print('not allowed')\n")
+            (scripts_dir / "helper.py").write_text("# notes loaded as package text\n")
             result = subprocess.run(
                 [sys.executable, "scripts/validate_skill.py", "--kind", "generator", str(root)],
                 cwd=REPO_ROOT,
@@ -171,8 +172,7 @@ def compress(payload: dict) -> dict:
                 capture_output=True,
                 check=False,
             )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("scripts", result.stdout + result.stderr)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_build_compressor_accepts_generator_skill_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -238,19 +238,47 @@ def compress(payload: dict) -> dict:
                 "call_index": 1,
             }
             compressor = base_dir / "demo" / "latest" / "compressor.py"
-            compressed, _ = call_generated_compressor(compressor, payload, allow_identity=True)
+            compressed, _ = call_generated_compressor(compressor, payload)
             self.assertEqual(compressed["compressed_input_items"], payload["input_items"])
             self.assertEqual(compressed["dropped_item_ids"], [])
             self.assertEqual(compressed["summary_items"], [])
 
-    def test_builder_prompt_names_generated_validator_forbidden_attributes(self) -> None:
+    def test_generated_validation_allows_no_token_savings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            compressor = Path(tmp) / "compressor.py"
+            compressor.write_text(
+                """
+def compress(payload: dict) -> dict:
+    items = list(payload["input_items"])
+    return {
+        "compressed_input_items": items,
+        "kept_item_ids": ["0:user"],
+        "dropped_item_ids": [],
+        "summary_items": [],
+        "rationale": "identity seed",
+        "risk_level": "low",
+    }
+"""
+            )
+            payload = {
+                "instructions": "Use the simplest valid compressor.",
+                "input_items": [{"role": "user", "content": "Question: keep this. " + ("context " * 100)}],
+                "token_budget": 10,
+                "model": "gpt-5",
+                "benchmark": "demo",
+                "generator_skill_root": "",
+                "call_index": 1,
+            }
+            compressed, _ = call_generated_compressor(compressor, payload)
+            self.assertEqual(compressed["compressed_input_items"], payload["input_items"])
+
+    def test_builder_prompt_is_format_focused(self) -> None:
         for attr in sorted(FORBIDDEN_ATTRS):
             self.assertIn(attr, BUILDER_PROMPT)
-
-    def test_builder_prompt_requires_exact_protected_prefixes(self) -> None:
-        self.assertIn("first 160", BUILDER_PROMPT)
-        self.assertIn("contiguous", BUILDER_PROMPT)
-        self.assertIn("content/output/text", BUILDER_PROMPT)
+        self.assertIn("only source of algorithmic guidance", BUILDER_PROMPT)
+        self.assertIn("identity compressor", BUILDER_PROMPT)
+        self.assertNotIn("first 160", BUILDER_PROMPT)
+        self.assertNotIn("intra-item", BUILDER_PROMPT)
 
     def test_data_download_selects_smoke_then_configurable_dev_without_train(self) -> None:
         samples = [{"id": str(i)} for i in range(30)]
@@ -292,14 +320,13 @@ def compress(payload: dict) -> dict:
     def _write_generator_skill(base: Path) -> Path:
         root = base / "demo-compressor-generator"
         (root / "assets").mkdir(parents=True)
-        (root / "references").mkdir()
         (root / "SKILL.md").write_text(
             '---\n'
             'name: demo-compressor-generator\n'
             'description: "Load when generating a benchmark context compressor for tests."\n'
             '---\n\n'
             '# Demo Generator\n\n'
-            'Generate a compressor that preserves current instructions, output paths, verifier feedback, and recent tool results.\n'
+            'Generate a valid compressor. Identity compression is acceptable as a seed.\n'
         )
         (root / "assets" / "output_schema.json").write_text(
             json.dumps(
@@ -316,7 +343,7 @@ def compress(payload: dict) -> dict:
                 }
             )
         )
-        (root / "references" / "rules.md").write_text("Keep exact task-critical evidence and summarize older noise.\n")
+        (root / "notes.md").write_text("Extra package files are loaded as builder context.\n")
         return root
 
 

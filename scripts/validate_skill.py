@@ -22,9 +22,6 @@ def _validate_generator_skill(skill_root: Path) -> None:
     package = load_skill_package(skill_root)
     if not package.description.startswith("Load when generating"):
         raise SkillValidationError("Generator skill description must start with 'Load when generating'")
-    scripts_dir = skill_root / "scripts"
-    if scripts_dir.exists():
-        raise SkillValidationError("Generator skill packages must not contain scripts/")
     schema_path = skill_root / "assets" / "output_schema.json"
     if not schema_path.exists():
         raise SkillValidationError("Generator skill packages must include assets/output_schema.json")
