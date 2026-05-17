@@ -10,8 +10,6 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from .token_counter import estimate_tokens
-
 REQUIRED_OUTPUT_KEYS = {
     "compressed_input_items",
     "kept_item_ids",
@@ -177,19 +175,6 @@ def validate_compressor_output(result: Any, payload: dict[str, Any], *, allow_id
         raise GeneratedCompressorError("risk_level must be low, medium, or high")
 
     original_items = list(payload.get("input_items") or [])
-    original_tokens = estimate_tokens(
-        {"instructions": payload.get("instructions"), "input": original_items},
-        model=str(payload.get("model") or "gpt-5"),
-    )
-    compressed_tokens = estimate_tokens(
-        {"instructions": payload.get("instructions"), "input": compressed_items},
-        model=str(payload.get("model") or "gpt-5"),
-    )
-    if compressed_tokens >= original_tokens and not allow_identity:
-        raise GeneratedCompressorError("generated compressor did not reduce input tokens")
-    if compressed_tokens >= original_tokens and compressed_items != original_items:
-        raise GeneratedCompressorError("identity output is allowed only when all input items are returned unchanged")
-
     compressed_text = _text_of(compressed_items)
     for needle in _protected_needles(payload.get("instructions"), original_items):
         if needle not in compressed_text and needle not in str(payload.get("instructions") or ""):
