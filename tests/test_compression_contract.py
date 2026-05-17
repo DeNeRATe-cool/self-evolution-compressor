@@ -71,7 +71,7 @@ def compress(payload: dict) -> dict:
 """
             )
             writer = TraceWriter(tmp)
-            content = "Question: keep this. Output path: /task/answer.txt. " + ("irrelevant text. " * 400)
+            content = "Question: keep this.\n\nOutput path: /task/answer.txt.\n" + ("irrelevant text. " * 400)
             data = SimpleNamespace(instructions="system", input=[{"role": "user", "content": content}])
             filter_fn = build_call_model_input_filter(
                 mode="generated",
@@ -272,11 +272,52 @@ def compress(payload: dict) -> dict:
             compressed, _ = call_generated_compressor(compressor, payload)
             self.assertEqual(compressed["compressed_input_items"], payload["input_items"])
 
+    def test_generated_validation_allows_strategy_to_drop_current_context(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            compressor = Path(tmp) / "compressor.py"
+            compressor.write_text(
+                """
+def compress(payload: dict) -> dict:
+    items = list(payload["input_items"])
+    kept = [items[-1]]
+    return {
+        "compressed_input_items": kept,
+        "kept_item_ids": ["1:assistant"],
+        "dropped_item_ids": ["0:user"],
+        "summary_items": [],
+        "rationale": "deliberately aggressive strategy",
+        "risk_level": "low",
+    }
+"""
+            )
+            content = (
+                "Answer the HotpotQA question.\n\n"
+                "Question: Which founder approved the film 24 Hours on Craigslist?\n"
+                "Output path: /task/answer.txt\n"
+                + ("context " * 100)
+            )
+            payload = {
+                "instructions": "Use the simplest valid compressor.",
+                "input_items": [
+                    {"role": "user", "content": content},
+                    {"role": "assistant", "content": "Recent answer draft."},
+                ],
+                "token_budget": 10,
+                "model": "gpt-5",
+                "benchmark": "demo",
+                "generator_skill_root": "",
+                "call_index": 1,
+            }
+            compressed, _ = call_generated_compressor(compressor, payload)
+            self.assertEqual(compressed["compressed_input_items"], [payload["input_items"][-1]])
+
     def test_builder_prompt_is_format_focused(self) -> None:
         for attr in sorted(FORBIDDEN_ATTRS):
             self.assertIn(attr, BUILDER_PROMPT)
         self.assertIn("only source of algorithmic guidance", BUILDER_PROMPT)
         self.assertIn("identity compressor", BUILDER_PROMPT)
+        self.assertIn("input_items", BUILDER_PROMPT)
+        self.assertIn("call_index", BUILDER_PROMPT)
         self.assertNotIn("first 160", BUILDER_PROMPT)
         self.assertNotIn("intra-item", BUILDER_PROMPT)
 
