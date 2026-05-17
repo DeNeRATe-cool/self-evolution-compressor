@@ -13,6 +13,7 @@ from context_compression.generated_compressor import FORBIDDEN_ATTRS, call_gener
 from context_compression.runtime_filter import build_call_model_input_filter
 from context_compression.skill_loader import load_skill_package
 from context_compression.trace import TraceWriter
+from data_download import prepare_hotpotqa, prepare_spreadsheetbench
 from scripts.build_compressor import BUILDER_PROMPT
 
 
@@ -250,6 +251,42 @@ def compress(payload: dict) -> dict:
         self.assertIn("first 160", BUILDER_PROMPT)
         self.assertIn("contiguous", BUILDER_PROMPT)
         self.assertIn("content/output/text", BUILDER_PROMPT)
+
+    def test_data_download_selects_smoke_then_configurable_dev_without_train(self) -> None:
+        samples = [{"id": str(i)} for i in range(30)]
+        full = prepare_hotpotqa._select(samples, "full", seed=1234, smoke_size=5, dev_size=12)
+        smoke = prepare_hotpotqa._select(samples, "smoke", seed=1234, smoke_size=5, dev_size=12)
+        dev = prepare_hotpotqa._select(samples, "dev", seed=1234, smoke_size=5, dev_size=12)
+        self.assertEqual(smoke, full[:5])
+        self.assertEqual(dev, full[5:17])
+        self.assertEqual(set(item["id"] for item in smoke) & set(item["id"] for item in dev), set())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "data_download/prepare_spreadsheetbench.py",
+                    "--source",
+                    tmp,
+                    "--split",
+                    "train",
+                ],
+                cwd=REPO_ROOT,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid choice", result.stderr)
+
+    def test_spreadsheet_download_uses_same_configurable_split_boundaries(self) -> None:
+        tasks = [Path(f"task-{i}") for i in range(30)]
+        full = prepare_spreadsheetbench._select(tasks, "full", seed=5678, smoke_size=3, dev_size=7)
+        smoke = prepare_spreadsheetbench._select(tasks, "smoke", seed=5678, smoke_size=3, dev_size=7)
+        dev = prepare_spreadsheetbench._select(tasks, "dev", seed=5678, smoke_size=3, dev_size=7)
+        self.assertEqual(smoke, full[:3])
+        self.assertEqual(dev, full[3:10])
+        self.assertEqual(set(smoke) & set(dev), set())
 
     @staticmethod
     def _write_generator_skill(base: Path) -> Path:
