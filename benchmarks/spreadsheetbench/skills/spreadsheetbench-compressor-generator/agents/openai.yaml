@@ -1,3 +1,0 @@
-display_name: SpreadsheetBench Compressor Generator
-short_description: Generate benchmark-specific context compressor modules for SpreadsheetBench agent histories.
-default_prompt: Use this skill to generate a safe compressor.py that preserves workbook paths, answer ranges, formulas, formatting constraints, and verifier feedback while reducing large spreadsheet histories.
