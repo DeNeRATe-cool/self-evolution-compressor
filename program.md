@@ -42,6 +42,16 @@ def compress(payload: dict) -> dict:
     ...
 ```
 
+The input `payload` dict contains:
+
+- `instructions`: current system/developer-style task-agent instructions, passed through separately by the runtime
+- `input_items`: the conversation/history list to compress
+- `token_budget`: target context budget for the compressor to consider
+- `model`: task-agent model name
+- `benchmark`: active benchmark name
+- `generator_skill_root`: active generator skill directory
+- `call_index`: 1-based model-call number within the task run
+
 The returned dict must include:
 
 - `compressed_input_items`
