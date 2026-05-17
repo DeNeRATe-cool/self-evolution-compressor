@@ -1,7 +1,0 @@
-[metadata]
-name = "hotpotqa-0025-5a771ead55429966f1a36c7c"
-description = "HotpotQA compression task"
-
-[timeouts]
-task_timeout = 600
-verifier_timeout = 120

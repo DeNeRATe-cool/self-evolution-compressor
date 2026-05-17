@@ -58,6 +58,11 @@ The generated compressor must be deterministic, pure Python, and safe: no file r
 
 Repeat this loop until the human interrupts:
 
+Use only two active task splits:
+
+- `tasks/smoke` for quick harness sanity checks.
+- `tasks/dev` for formal self-evolution, comparison, keep/discard decisions, and `results.tsv` records.
+
 1. Confirm the active benchmark is `hotpotqa`.
 2. Read `results.tsv` if present and identify the best retained run for the same split.
 3. Inspect only concise evidence from the latest jobs: verifier failures, token ledgers, compression traces, and generated compressor manifests.
@@ -78,13 +83,13 @@ Repeat this loop until the human interrupts:
 
 ## Baseline Rule
 
-Before optimizing a new split, record an identity baseline for that same split:
+Before optimizing `tasks/dev`, record an identity baseline for `tasks/dev`:
 
 ```bash
-uv run python scripts/run_benchmark.py --tasks tasks/<split> --job-name hotpotqa-<split>-identity-<timestamp> --mode identity --benchmark hotpotqa
+uv run python scripts/run_benchmark.py --tasks tasks/dev --job-name hotpotqa-dev-identity-<timestamp> --mode identity --benchmark hotpotqa
 ```
 
-Never compare a train generated-compressor run against a smoke identity run, or a dev run against a train run.
+Never use `tasks/smoke` for keep/discard decisions, and never compare runs across different splits.
 
 ## Keep / Discard Rules
 
