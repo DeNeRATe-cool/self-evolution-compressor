@@ -2,7 +2,7 @@
 
 You are a meta agent evolving a benchmark-specific **compressor generator skill**.
 
-Your job is not to solve benchmark tasks directly and not to hand-edit generated compressor artifacts. Your job is to improve the active generator skill so the builder agent can generate a better `compress(payload: dict) -> dict` context compressor for the fixed task-agent harness.
+Your job is not to solve benchmark tasks directly and not to hand-edit generated compressor artifacts. Your job is to evolve the active generator skill so the builder agent can discover better `compress(payload: dict) -> dict` context compressors for the fixed task-agent harness.
 
 ## Active Target
 
@@ -12,13 +12,12 @@ The only editable target is:
 benchmarks/<benchmark>/skills/<benchmark>-compressor-generator/
 ```
 
-This directory is the work area. Keep it small and explicit:
+This directory is the work area. The starting skill may be intentionally minimal:
 
-- `SKILL.md` is the concise hub.
-- `references/` contains focused guidance for compressor generation.
-- `assets/output_schema.json` is the generated compressor output contract.
-- `agents/openai.yaml` is optional metadata.
-- Do not add `scripts/` to the active generator skill.
+- `SKILL.md` may begin with an identity-style or most-recent-message-style compressor idea.
+- `assets/output_schema.json` is the generated compressor output contract and should stay aligned with the fixed interface.
+- Other files are optional evolutionary memory. You may add, rewrite, rename, or remove them when experiments justify it.
+- Do not preserve guidance just because it exists. Keep only guidance that earns its place in benchmark results.
 
 ## Read-Only Inputs
 
@@ -52,7 +51,7 @@ The returned dict must include:
 - `rationale`
 - `risk_level`
 
-The generated compressor must be deterministic, pure Python, and safe: no file reads, network, subprocesses, LLM calls, unsafe imports, or sample-specific hardcoding.
+The generated compressor must be deterministic, standalone Python and must return the fixed output format. It must not hardcode task IDs, exact answers, exact verifier outputs, or one-off sample strings.
 
 ## Experiment Loop
 
@@ -66,7 +65,7 @@ Use only two active task splits:
 1. Confirm the active benchmark name.
 2. Read `results.tsv` if present and identify the best retained run for the same split.
 3. Inspect only concise evidence from the latest jobs: verifier failures, token ledgers, compression traces, and generated compressor manifests.
-4. Choose one general generator-skill improvement that targets a repeated failure mode.
+4. Choose one general generator-skill change. Early in the run, prefer diverse exploration over local polishing.
 5. Edit only `benchmarks/<benchmark>/skills/<benchmark>-compressor-generator/`.
 6. Validate the generator skill:
    `uv run python scripts/validate_skill.py --kind generator benchmarks/<benchmark>/skills/<benchmark>-compressor-generator`
@@ -119,26 +118,24 @@ commit	benchmark	split	mode	score	passed	task_input_tokens	compressor_tokens	fal
 
 Use a short description of the general failure mode addressed. Do not log private secrets or full task data.
 
-## Improvement Guidance
+## Exploration Guidance
 
-Prefer generator-skill changes that make the generated compressor preserve:
+The initial skill is not meant to be good. Treat it as a seed for self-evolution, not as a finished compression policy.
 
-- current task instructions and output contract
-- current user request
-- recent actions and tool results
-- verifier errors
-- file paths, answer ranges, evidence passages, candidate titles, table coordinates, or other benchmark-critical facts
-- unresolved assumptions and risks
+Explore different families of compressor skills, for example:
 
-Prefer generated compressors that drop or summarize:
+- identity or near-identity baselines
+- most-recent-message retention
+- recency-weighted history trimming
+- role-aware retention
+- tool-result summarization
+- evidence-oriented selection
+- failure-feedback retention
+- hybrid strategies that trade token savings against task success
 
-- repeated stdout/stderr
-- stale exploratory commands
-- duplicate dumps already summarized
-- weakly related candidates
-- progress chatter
+Do not assume any family is correct before measuring it. A useful iteration can add a new strategy, remove a misleading rule, split guidance into a new package file, delete a package file, or simplify the skill after a bad result.
 
-Improve one general failure mode per iteration. If the exact failed sample disappeared, the change should still help the benchmark domain.
+Improve one general hypothesis per iteration. The hypothesis should be about reusable compression behavior, not about one exact task sample.
 
 ## NEVER STOP
 
