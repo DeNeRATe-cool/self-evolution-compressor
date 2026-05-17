@@ -31,6 +31,7 @@ The generated module runs in a fixed harness; it must be valid standalone runtim
 Correctness requirements:
 - Return only Python source code.
 - Define exactly this public entrypoint: compress(payload: dict) -> dict.
+- The payload dict contains: instructions, input_items, token_budget, model, benchmark, generator_skill_root, call_index.
 - Do not read files, open network connections, import unsafe modules, use subprocess, or call LLMs.
 - Use only Python standard-library imports from: json, re, math, statistics, collections, dataclasses, functools, itertools, string, typing.
 - Do not call attributes or methods named: system, popen, spawn, fork, execv, execve, remove, unlink, rmdir, rename, replace, chmod, chown.

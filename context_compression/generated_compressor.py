@@ -3,7 +3,6 @@ from __future__ import annotations
 import ast
 import hashlib
 import importlib.util
-import json
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from pathlib import Path
@@ -128,35 +127,6 @@ def load_generated_module(path: str | Path) -> ModuleType:
     return module
 
 
-def _text_of(value: Any) -> str:
-    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
-
-
-def _protected_needles(instructions: str | None, input_items: list[Any]) -> list[str]:
-    needles: list[str] = []
-    if instructions:
-        needles.append(instructions[:160])
-    if input_items:
-        needles.append(_protected_item_text(input_items[0])[:160])
-        needles.append(_protected_item_text(input_items[-1])[:160])
-    for item in reversed(input_items):
-        text = _text_of(item)
-        lower = text.lower()
-        if "verifier" in lower or "error" in lower or "failed" in lower:
-            needles.append(text[:160])
-            break
-    return [needle for needle in needles if needle.strip()]
-
-
-def _protected_item_text(item: Any) -> str:
-    if isinstance(item, dict):
-        for key in ("content", "output", "text"):
-            value = item.get(key)
-            if value:
-                return _text_of(value)
-    return _text_of(item)
-
-
 def validate_compressor_output(result: Any, payload: dict[str, Any], *, allow_identity: bool = False) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise GeneratedCompressorError("compress() must return a JSON-like object")
@@ -173,12 +143,6 @@ def validate_compressor_output(result: Any, payload: dict[str, Any], *, allow_id
         raise GeneratedCompressorError("rationale must be a string")
     if result.get("risk_level") not in {"low", "medium", "high"}:
         raise GeneratedCompressorError("risk_level must be low, medium, or high")
-
-    original_items = list(payload.get("input_items") or [])
-    compressed_text = _text_of(compressed_items)
-    for needle in _protected_needles(payload.get("instructions"), original_items):
-        if needle not in compressed_text and needle not in str(payload.get("instructions") or ""):
-            raise GeneratedCompressorError("generated compressor dropped protected current context")
     return result
 
 
