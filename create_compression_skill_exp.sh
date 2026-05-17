@@ -143,13 +143,13 @@ for script_name in \
 done
 
 mkdir -p "${DST}/tasks"
-for split_dir in "${SRC}"/tasks/*; do
+for split_name in smoke dev; do
+  split_dir="${SRC}/tasks/${split_name}"
   [[ -d "${split_dir}" ]] || continue
-  split_name="$(basename "${split_dir}")"
   mkdir -p "${DST}/tasks/${split_name}"
   found=0
-  for task_dir in "${split_dir}/${BENCHMARK}-"*; do
-    [[ -d "${task_dir}" ]] || continue
+  for task_dir in "${split_dir}"/*; do
+    [[ -d "${task_dir}" && -f "${task_dir}/task.toml" ]] || continue
     found=1
     copy_dir "${task_dir}/" "${DST}/tasks/${split_name}/$(basename "${task_dir}")/"
   done

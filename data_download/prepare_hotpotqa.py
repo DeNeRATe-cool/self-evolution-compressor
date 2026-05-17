@@ -53,15 +53,29 @@ def _load_samples(source: str, hf_split: str) -> list[dict]:
     return samples
 
 
-def _select(samples: list[dict], split: str, seed: int) -> list[dict]:
+DEFAULT_SMOKE_SIZE = 5
+DEFAULT_DEV_SIZE = 40
+
+
+def _select(
+    samples: list[dict],
+    split: str,
+    seed: int,
+    smoke_size: int = DEFAULT_SMOKE_SIZE,
+    dev_size: int = DEFAULT_DEV_SIZE,
+) -> list[dict]:
+    if smoke_size < 0 or dev_size < 0:
+        raise ValueError("smoke_size and dev_size must be non-negative")
     rng = random.Random(seed)
     shuffled = list(samples)
     rng.shuffle(shuffled)
-    sizes = {"smoke": 5, "train": 40, "dev": 40}
     if split == "full":
         return shuffled
-    start = 0 if split == "smoke" else 5 if split == "train" else 45
-    return shuffled[start : start + sizes[split]]
+    if split == "smoke":
+        return shuffled[:smoke_size]
+    if split == "dev":
+        return shuffled[smoke_size : smoke_size + dev_size]
+    raise ValueError(f"unknown split: {split}")
 
 
 def _write_task(sample: dict, task_root: Path, index: int) -> None:
@@ -130,20 +144,34 @@ def main() -> int:
     )
     parser.add_argument("--hf-split", default="validation")
     parser.add_argument("--output", type=Path, default=Path("tasks"))
-    parser.add_argument("--split", choices=["smoke", "train", "dev", "full"], default="smoke")
+    parser.add_argument("--split", choices=["smoke", "dev", "full"], default="smoke")
+    parser.add_argument("--smoke-size", type=int, default=DEFAULT_SMOKE_SIZE)
+    parser.add_argument("--dev-size", type=int, default=DEFAULT_DEV_SIZE)
     parser.add_argument("--seed", type=int, default=20260514)
     parser.add_argument("--clean", action="store_true")
     args = parser.parse_args()
+    if args.smoke_size < 0 or args.dev_size < 0:
+        parser.error("--smoke-size and --dev-size must be non-negative")
     if args.clean and args.output.exists():
         shutil.rmtree(args.output)
     args.output.mkdir(parents=True, exist_ok=True)
-    selected = _select(_load_samples(args.source, args.hf_split), args.split, args.seed)
+    selected = _select(_load_samples(args.source, args.hf_split), args.split, args.seed, args.smoke_size, args.dev_size)
     for index, sample in enumerate(selected):
         _write_task(sample, args.output, index)
-    print(json.dumps({"generated": len(selected), "output": str(args.output), "split": args.split}, indent=2))
+    print(
+        json.dumps(
+            {
+                "generated": len(selected),
+                "output": str(args.output),
+                "split": args.split,
+                "smoke_size": args.smoke_size,
+                "dev_size": args.dev_size,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

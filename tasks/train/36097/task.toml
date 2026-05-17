@@ -1,7 +1,0 @@
-[metadata]
-name = "36097"
-description = "SpreadsheetBench task 36097"
-
-[timeouts]
-task_timeout = 600
-verifier_timeout = 180
