@@ -75,7 +75,7 @@ Use only two active task splits:
 1. Confirm the active benchmark is `hotpotqa`.
 2. Read `results.tsv` if present and identify the best retained run for the same split.
 3. Inspect only concise evidence from the latest jobs: verifier failures, token ledgers, compression traces, and generated compressor manifests.
-4. Choose one general generator-skill change. Early in the run, prefer diverse exploration over local polishing.
+4. Choose one falsifiable mechanism hypothesis and one general generator-skill change. Early in the run, prefer diverse exploration over local polishing.
 5. Edit only `benchmarks/hotpotqa/skills/hotpotqa-compressor-generator/`.
 6. Validate the generator skill:
    `uv run python scripts/validate_skill.py --kind generator benchmarks/hotpotqa/skills/hotpotqa-compressor-generator`
@@ -89,6 +89,14 @@ Use only two active task splits:
     `uv run python scripts/compare_results.py jobs/<candidate> --best jobs/<best>`
 11. Keep or discard using the rules below.
 12. Record every run in `results.tsv`.
+
+## Hypothesis Validation
+
+Each experiment should test a mechanism, not just try a tweak. Before running it, write down what result would disconfirm the hypothesis. A failed experiment is useful when it rules out a mechanism family or clarifies when that family breaks.
+
+When practical, frame the run as a contrast: if mechanism A is wrong, what observation would favor mechanism B instead?
+
+If several runs in the same mechanism family are disconfirmed, switch families before doing more local tuning.
 
 ## Baseline Rule
 
@@ -123,25 +131,22 @@ On keep, commit only the active generator skill directory. On discard, revert on
 Log every experiment to `results.tsv` as tab-separated values:
 
 ```text
-commit	benchmark	split	mode	score	passed	task_input_tokens	compressor_tokens	fallback_rate	status	description
+commit	benchmark	split	mode	mechanism_family	score	passed	task_input_tokens	compressor_tokens	fallback_rate	status	description
 ```
 
-Use a short description of the general failure mode addressed. Do not log private secrets or full task data.
+Use `mechanism_family` for the broad direction under test, such as `semantic-selection`, `statistical-ranking`, `hard-algorithmic-pruning`, `conversation-state-modeling`, or `adaptive-policy-learning`. Use `description` for the concrete hypothesis and the disconfirming signal if the run failed. Do not log private secrets or full task data.
 
 ## Exploration Guidance
 
 The initial skill is not meant to be good. Treat it as a seed for self-evolution, not as a finished compression policy.
 
-Explore different families of compressor skills, for example:
+Explore broad families of compressor skills, for example:
 
-- identity or near-identity baselines
-- most-recent-message retention
-- recency-weighted history trimming
-- role-aware retention
-- tool-result summarization
-- evidence-oriented sentence selection
-- failure-feedback retention
-- hybrid strategies that trade token savings against task success
+- semantic-selection: preserve meaning, relevance, entailment paths, or query/evidence similarity
+- statistical-ranking: use counts, lengths, rarity, variance, salience, or other data-science signals
+- hard-algorithmic-pruning: use deterministic budgets, sketches, deduplication, chunking, or search algorithms
+- conversation-state-modeling: model task progress, tool-use state, uncertainty, failures, and pending goals
+- adaptive-policy-learning: infer policies from past traces, retained runs, failed runs, or simple learned thresholds
 
 Do not assume any family is correct before measuring it. A useful iteration can add a new strategy, remove a misleading rule, split guidance into a new package file, delete a package file, or simplify the skill after a bad result.
 
