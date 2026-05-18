@@ -166,6 +166,11 @@ for name in .dockerignore .gitignore agent.py Dockerfile.base program.md pyproje
   fi
 done
 
+if [[ -f "${DST}/.gitignore" ]]; then
+  awk '$0 != "results.tsv" { print }' "${DST}/.gitignore" >"${DST}/.gitignore.tmp"
+  mv "${DST}/.gitignore.tmp" "${DST}/.gitignore"
+fi
+
 if [[ -f "${SRC}/.env" ]]; then
   cp -p "${SRC}/.env" "${DST}/.env"
 else
