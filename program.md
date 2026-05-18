@@ -4,9 +4,9 @@ You are a meta agent evolving a benchmark-specific **compressor generator skill*
 
 Your job is not to solve benchmark tasks directly and not to hand-edit generated compressor artifacts. Your job is to evolve the active generator skill so the builder agent can discover better `compress(payload: dict) -> dict` context compressors for the fixed task-agent harness.
 
-## Active Target
+## Writable Targets
 
-The only editable target is:
+The editable target is:
 
 ```text
 benchmarks/<benchmark>/skills/<benchmark>-compressor-generator/
@@ -24,7 +24,6 @@ This directory is the work area. The starting skill may be intentionally minimal
 Use these as fixed context:
 
 - `program.md`
-- `results.tsv` when it exists
 - the active generator skill directory
 - latest job summaries, token ledgers, compression traces, and verifier results under `jobs/`
 - generated compressor manifests under `.generated/compressors/`
@@ -73,7 +72,7 @@ Use only two active task splits:
 - `tasks/dev` for formal self-evolution, comparison, keep/discard decisions, and `results.tsv` records.
 
 1. Confirm the active benchmark name.
-2. Read `results.tsv` if present and identify the best retained run for the same split.
+2. Read `results.tsv` if present and identify the best retained run for the same split without deleting, sorting, or rewriting any row.
 3. Inspect only concise evidence from the latest jobs: verifier failures, token ledgers, compression traces, and generated compressor manifests.
 4. Choose one falsifiable mechanism hypothesis and one general generator-skill change. Early in the run, prefer diverse exploration over local polishing.
 5. Edit only `benchmarks/<benchmark>/skills/<benchmark>-compressor-generator/`.
@@ -88,7 +87,7 @@ Use only two active task splits:
 10. Compare against the best retained run:
     `uv run python scripts/compare_results.py jobs/<candidate> --best jobs/<best>`
 11. Keep or discard using the rules below.
-12. Record every run in `results.tsv`.
+12. Append one row for the completed run to `results.tsv`.
 
 ## Hypothesis Validation
 
@@ -128,7 +127,7 @@ On keep, commit only the active generator skill directory. On discard, revert on
 
 ## Results Log
 
-Log every experiment to `results.tsv` as tab-separated values:
+Log every experiment to `results.tsv` as an append-only tab-separated ledger which you can read too:
 
 ```text
 commit	benchmark	split	mode	mechanism_family	score	passed	task_input_tokens	compressor_tokens	fallback_rate	status	description
