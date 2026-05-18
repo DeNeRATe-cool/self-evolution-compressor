@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import subprocess
 import sys
 import tarfile
@@ -17,6 +18,7 @@ from context_compression.skill_loader import load_skill_package
 from context_compression.trace import TraceWriter
 from data_download import prepare_hotpotqa, prepare_spreadsheetbench
 from scripts.build_compressor import BUILDER_PROMPT
+from scripts import run_benchmark
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -411,6 +413,20 @@ def compress(payload: dict) -> dict:
             self.assertTrue((task_dir / "environment" / "files" / "1_demo-1_input.xlsx").exists())
             self.assertTrue((task_dir / "environment" / "files" / "2_demo-1_answer.xlsx").exists())
             self.assertIn("Fill the answer cell.", (task_dir / "instruction.md").read_text())
+
+    def test_run_benchmark_defaults_to_ten_concurrent_tasks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            old_cwd = os.getcwd()
+            try:
+                os.chdir(tmp)
+                argv = ["run_benchmark.py", "--tasks", "tasks/dev", "--mode", "identity", "--job-name", "demo"]
+                with mock.patch.object(sys, "argv", argv), mock.patch.object(run_benchmark.subprocess, "call", return_value=0) as call:
+                    self.assertEqual(run_benchmark.main(), 0)
+            finally:
+                os.chdir(old_cwd)
+
+        cmd = call.call_args.args[0]
+        self.assertEqual(cmd[cmd.index("-n") + 1], "10")
 
     @staticmethod
     def _write_generator_skill(base: Path) -> Path:
