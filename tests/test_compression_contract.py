@@ -4,10 +4,12 @@ import asyncio
 import json
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from context_compression.generated_compressor import FORBIDDEN_ATTRS, call_generated_compressor
 from context_compression.runtime_filter import build_call_model_input_filter
@@ -356,6 +358,59 @@ def compress(payload: dict) -> dict:
         self.assertEqual(smoke, full[:3])
         self.assertEqual(dev, full[3:10])
         self.assertEqual(set(smoke) & set(dev), set())
+
+    def test_spreadsheet_hf_source_generates_harbor_tasks_from_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            raw_root = tmp_path / "raw" / "all_data_912"
+            sheet_dir = raw_root / "spreadsheet" / "demo-1"
+            sheet_dir.mkdir(parents=True)
+            for index in range(1, 3):
+                (sheet_dir / f"{index}_demo-1_input.xlsx").write_bytes(b"input")
+                (sheet_dir / f"{index}_demo-1_answer.xlsx").write_bytes(b"answer")
+            (raw_root / "metadata.jsonl").write_text(
+                json.dumps(
+                    {
+                        "id": "demo-1",
+                        "instruction": "Fill the answer cell.",
+                        "spreadsheet_path": "spreadsheet/demo-1",
+                        "instruction_type": "Cell-Level Manipulation",
+                        "answer_position": "Sheet1!A1",
+                    }
+                )
+                + "\n"
+            )
+            archive = tmp_path / "all_data_912.tar.gz"
+            with tarfile.open(archive, "w:gz") as tar:
+                tar.add(raw_root, arcname="all_data_912")
+
+            output = tmp_path / "tasks"
+            argv = [
+                "prepare_spreadsheetbench.py",
+                "--source",
+                "hf",
+                "--split",
+                "smoke",
+                "--output",
+                str(output),
+                "--smoke-size",
+                "1",
+                "--dev-size",
+                "0",
+                "--cache-dir",
+                str(tmp_path / "cache"),
+                "--clean",
+            ]
+            with mock.patch.object(sys, "argv", argv), mock.patch.object(
+                prepare_spreadsheetbench, "_download_hf_archive", return_value=archive, create=True
+            ):
+                self.assertEqual(prepare_spreadsheetbench.main(), 0)
+
+            task_dir = output / "demo-1"
+            self.assertTrue((task_dir / "task.toml").exists())
+            self.assertTrue((task_dir / "environment" / "files" / "1_demo-1_input.xlsx").exists())
+            self.assertTrue((task_dir / "environment" / "files" / "2_demo-1_answer.xlsx").exists())
+            self.assertIn("Fill the answer cell.", (task_dir / "instruction.md").read_text())
 
     @staticmethod
     def _write_generator_skill(base: Path) -> Path:
