@@ -37,5 +37,14 @@ python data_download/prepare_hotpotqa.py --source hf --split dev --output tasks/
 Use the same `--smoke-size`, `--dev-size`, and `--seed` for both commands so
 the two splits remain deterministic and non-overlapping.
 
-For SpreadsheetBench, use `prepare_spreadsheetbench.py` with a local Harbor task
-directory as `--source`; the split-size flags and slicing method are identical.
+For SpreadsheetBench, `--source hf` downloads `KAKA22/SpreadsheetBench` from
+Hugging Face, caches/extracts it under `data/external/spreadsheetbench`, and
+converts the raw metadata plus `.xlsx` files into Harbor task directories:
+
+```bash
+python data_download/prepare_spreadsheetbench.py --source hf --split smoke --output tasks/smoke --smoke-size 5 --dev-size 40 --clean
+python data_download/prepare_spreadsheetbench.py --source hf --split dev --output tasks/dev --smoke-size 5 --dev-size 40 --clean
+```
+
+You can also pass a local Harbor task directory as `--source`; in that mode the
+script only copies and deterministically slices existing task directories.
