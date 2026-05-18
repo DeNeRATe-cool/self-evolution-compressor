@@ -414,7 +414,7 @@ def compress(payload: dict) -> dict:
             self.assertTrue((task_dir / "environment" / "files" / "2_demo-1_answer.xlsx").exists())
             self.assertIn("Fill the answer cell.", (task_dir / "instruction.md").read_text())
 
-    def test_run_benchmark_defaults_to_ten_concurrent_tasks(self) -> None:
+    def test_run_benchmark_defaults_to_twenty_concurrent_tasks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             old_cwd = os.getcwd()
             try:
@@ -426,7 +426,7 @@ def compress(payload: dict) -> dict:
                 os.chdir(old_cwd)
 
         cmd = call.call_args.args[0]
-        self.assertEqual(cmd[cmd.index("-n") + 1], "10")
+        self.assertEqual(cmd[cmd.index("-n") + 1], "20")
 
     @staticmethod
     def _write_generator_skill(base: Path) -> Path:
