@@ -12,6 +12,7 @@ __pycache__/
 jobs/
 run.log
 results.tsv
+tasks/
 generated/
 .generated/
 data/full/
