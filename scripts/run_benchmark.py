@@ -24,6 +24,7 @@ def main() -> int:
     args = parser.parse_args()
 
     env = os.environ.copy()
+    env.setdefault("DOCKER_BUILDKIT", "0")
     uv_bin = os.environ.get("UV_BIN") or shutil.which("uv") or "/Users/denerate/.local/bin/uv"
     generator_skill_root = args.generator_skill_root
     env["COMPRESSOR_MODE"] = args.mode
