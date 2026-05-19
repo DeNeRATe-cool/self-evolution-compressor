@@ -30,7 +30,7 @@ Use these as fixed context:
 - latest job summaries, token ledgers, compression traces, and verifier results under `jobs/`
 - generated compressor manifests under `.generated/compressors/`
 
-Treat `agent.py`, `context_compression/`, `scripts/`, `tests/`, Harbor tasks, verifiers, and benchmark data as black-box harness code. Do not modify them during self-evolution. If a command shows a harness blocker, stop and report the blocker instead of patching around it in the skill.
+Treat `agent.py`, `context_compression/`, `scripts/`, `tests/`, Harbor tasks, verifiers, and benchmark data as black-box harness code, and do not read the content before you need to debug by reading the original black box script. Also, do not modify them during self-evolution. If a command shows a harness blocker, stop and report the blocker instead of patching around it in the skill.
 
 ## Fixed Interfaces
 

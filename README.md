@@ -29,6 +29,12 @@
   python data_download/prepare_spreadsheetbench.py --source hf --split dev --output tasks/dev --smoke-size 5 --dev-size 500 --clean
   ```
 
+- 创建初始镜像
+
+  ```
+  docker build -f Dockerfile.base -t compression-skill-base .
+  ```
+
 - 创建实验环境
 
   ```
