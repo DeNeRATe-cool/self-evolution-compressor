@@ -121,6 +121,8 @@ openai_base_url = "$BASE_URL"
 
 forced_login_method = "api"
 
+model_reasoning_effort = "xhigh"
+
 # 尽量避免从父目录/项目文档注入指令
 project_root_markers = []
 project_doc_fallback_filenames = []
