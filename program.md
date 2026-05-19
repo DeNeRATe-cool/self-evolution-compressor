@@ -16,6 +16,8 @@ This directory is the work area. The starting skill may be intentionally minimal
 
 - `SKILL.md` may begin with an identity-style or most-recent-message-style compressor idea.
 - `assets/output_schema.json` is the generated compressor output contract and should stay aligned with the fixed interface.
+- `references/` should hold durable benchmark findings, failure modes, and experiment conclusions.
+- `scripts/` should hold reusable package-local analysis or compressor-design helpers.
 - Other files are optional evolutionary memory. You may add, rewrite, rename, or remove them when experiments justify it.
 - Do not preserve guidance just because it exists. Keep only guidance that earns its place in benchmark results.
 
@@ -54,11 +56,6 @@ The input `payload` dict contains:
 The returned dict must include:
 
 - `compressed_input_items`
-- `kept_item_ids`
-- `dropped_item_ids`
-- `summary_items`
-- `rationale`
-- `risk_level`
 
 The generated compressor must be deterministic, standalone Python and must return the fixed output format. It must not hardcode task IDs, exact answers, exact verifier outputs, or one-off sample strings.
 

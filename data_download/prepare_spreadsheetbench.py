@@ -156,6 +156,33 @@ def _load_hf_task_specs(cache_dir: Path) -> list[dict]:
     return specs
 
 
+def _output_artifact_blocks(output_names: list[str]) -> str:
+    return "".join(
+        f'\n[[artifacts]]\nsource = "/task/files/{name}"\ndestination = "{name}"\n'
+        for name in output_names
+    )
+
+
+def _append_output_artifacts(task_dir: Path, output_names: list[str]) -> None:
+    if not output_names:
+        return
+    task_toml = task_dir / "task.toml"
+    text = task_toml.read_text()
+    missing = [name for name in output_names if f'/task/files/{name}' not in text]
+    if missing:
+        task_toml.write_text(text.rstrip() + "\n" + _output_artifact_blocks(missing))
+
+
+def _output_names_from_instruction(path: Path) -> list[str]:
+    if not path.exists():
+        return []
+    names = []
+    for match in re.findall(r"/task/files/([^\s]+_output\.xlsx)", path.read_text()):
+        if match not in names:
+            names.append(match)
+    return names
+
+
 def _copy_local_task(path: Path, output: Path) -> None:
     dest = output / path.name
     if dest.exists():
@@ -165,6 +192,7 @@ def _copy_local_task(path: Path, output: Path) -> None:
     if dockerfile.exists():
         text = dockerfile.read_text().replace("FROM autoagent-base", "FROM compression-skill-base")
         dockerfile.write_text(text)
+    _append_output_artifacts(dest, _output_names_from_instruction(dest / "instruction.md"))
 
 
 def _write_generated_task(spec: dict, output: Path) -> None:
@@ -188,7 +216,8 @@ def _write_generated_task(spec: dict, output: Path) -> None:
         shutil.copy2(path, files_dir / path.name)
 
     input_lines = "\n".join(f"- /task/files/{path.name}" for path in input_files)
-    output_lines = "\n".join(f"- /task/files/{path.name.removesuffix('_input.xlsx')}_output.xlsx" for path in input_files)
+    output_names = [f"{path.name.removesuffix('_input.xlsx')}_output.xlsx" for path in input_files]
+    output_lines = "\n".join(f"- /task/files/{name}" for name in output_names)
     (task_dir / "instruction.md").write_text(
         f"{row['instruction']}\n\n"
         "You are given spreadsheet file(s) at:\n"
@@ -202,6 +231,7 @@ def _write_generated_task(spec: dict, output: Path) -> None:
     (task_dir / "task.toml").write_text(
         f'[metadata]\nname = "{task_name}"\ndescription = "SpreadsheetBench task {dataset_id}"\n\n'
         "[timeouts]\ntask_timeout = 600\nverifier_timeout = 180\n"
+        f"{_output_artifact_blocks(output_names)}"
     )
     (task_dir / "environment" / "Dockerfile").write_text(
         "FROM compression-skill-base\n\n"

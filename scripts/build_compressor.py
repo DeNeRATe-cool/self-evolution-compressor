@@ -5,8 +5,8 @@ import argparse
 import asyncio
 import json
 import os
-import re
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -26,21 +26,86 @@ BUILDER_PROMPT = """You are a compressor-builder agent.
 
 Generate one Python module from the provided compressor generator skill package.
 The skill package is the only source of algorithmic guidance. Do not add hidden benchmark heuristics beyond it.
+Use the provided tools to inspect the skill package and write the generated compressor.
 The generated module runs in a fixed harness; it must be valid standalone runtime code and must not import or read the skill package.
 
 Correctness requirements:
-- Return only Python source code.
+- Write the complete Python source to compressor.py with the write_file tool.
+- Run the validation tool before your final answer.
 - Define exactly this public entrypoint: compress(payload: dict) -> dict.
 - The payload dict contains: instructions, input_items, token_budget, model, benchmark, generator_skill_root, call_index.
-- Do not read files, open network connections, import unsafe modules, use subprocess, or call LLMs.
-- Use only Python standard-library imports from: json, re, math, statistics, collections, dataclasses, functools, itertools, string, typing.
+- Do not open network connections, import unsafe modules, use subprocess, or call LLMs.
 - Do not call attributes or methods named: system, popen, spawn, fork, execv, execve, remove, unlink, rmdir, rename, replace, chmod, chown.
-- The output dict must include: compressed_input_items, kept_item_ids, dropped_item_ids, summary_items, rationale, risk_level.
-- Output types are strict: compressed_input_items/list, kept_item_ids/list[str], dropped_item_ids/list[str], summary_items/list[dict], rationale/string, risk_level one of low/medium/high.
-- rationale must be one concise string, never a dict or list.
+- The output dict must include exactly one key: compressed_input_items.
+- compressed_input_items must be non-empty when input_items is non-empty; it may be empty only when input_items is empty.
 - Do not hardcode benchmark answers, task ids, verifier outputs, or sample-specific strings.
 If the skill package does not specify a compression strategy, an identity compressor that returns all input_items unchanged is acceptable.
 """
+
+
+class BuilderToolSandbox:
+    """Restricted file tools for the build-time compressor agent."""
+
+    def __init__(
+        self,
+        *,
+        skill_root: str | Path,
+        workspace: str | Path,
+        validator: Callable[[Path], str] | None = None,
+    ) -> None:
+        self.skill_root = Path(skill_root).resolve()
+        self.workspace = Path(workspace).resolve()
+        self.workspace.mkdir(parents=True, exist_ok=True)
+        self._validator = validator
+
+    def _resolve_skill_path(self, path: str) -> Path:
+        candidate = (self.skill_root / path).resolve()
+        try:
+            candidate.relative_to(self.skill_root)
+        except ValueError as exc:
+            raise PermissionError(f"read outside skill package is not allowed: {path}") from exc
+        if not candidate.is_file():
+            raise FileNotFoundError(f"skill package file not found: {path}")
+        return candidate
+
+    def _resolve_workspace_path(self, path: str) -> Path:
+        candidate = (self.workspace / path).resolve()
+        try:
+            candidate.relative_to(self.workspace)
+        except ValueError as exc:
+            raise PermissionError(f"write outside builder workspace is not allowed: {path}") from exc
+        return candidate
+
+    def list_files(self) -> list[str]:
+        files: list[str] = []
+        for path in sorted(self.skill_root.rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                files.append(path.relative_to(self.skill_root).as_posix())
+        return files
+
+    def read_file(self, path: str) -> str:
+        return self._resolve_skill_path(path).read_text(errors="replace")
+
+    def write_file(self, path: str, content: str) -> str:
+        target = self._resolve_workspace_path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+        return target.relative_to(self.workspace).as_posix()
+
+    def run_validation(self) -> str:
+        compressor = self.workspace / "compressor.py"
+        if self._validator is not None:
+            return self._validator(compressor)
+        validate_generated_source(compressor)
+        result, runtime_ms = call_generated_compressor(compressor, _smoke_payload())
+        return json.dumps(
+            {
+                "status": "ok",
+                "runtime_ms": runtime_ms,
+                "compressed_items": len(result["compressed_input_items"]),
+            },
+            indent=2,
+        )
 
 
 def _template_source(benchmark: str, package_text: str) -> str:
@@ -62,14 +127,7 @@ def _item_id(index: int, item: Any) -> str:
 
 def compress(payload: dict) -> dict:
     input_items = list(payload.get("input_items") or [])
-    return {{
-        "compressed_input_items": input_items,
-        "kept_item_ids": [_item_id(index, item) for index, item in enumerate(input_items)],
-        "dropped_item_ids": [],
-        "summary_items": [],
-        "rationale": "Identity template returned the full input history unchanged.",
-        "risk_level": "low",
-    }}
+    return {{"compressed_input_items": input_items}}
 '''
 
 
@@ -81,16 +139,6 @@ def _package_text(skill_root: Path) -> str:
             continue
         blocks.append(f"--- {file.path} ---\n{file.text or ''}")
     return "\n\n".join(blocks)
-
-
-def _extract_python_source(output: str) -> str:
-    text = output.strip()
-    fenced = re.search(r"```(?:python)?\s*(.*?)```", text, flags=re.DOTALL | re.IGNORECASE)
-    if fenced:
-        text = fenced.group(1).strip()
-    if "def compress(" not in text:
-        raise RuntimeError("builder output did not contain def compress(payload: dict) -> dict")
-    return text + "\n"
 
 
 def _smoke_payload() -> dict[str, Any]:
@@ -112,9 +160,15 @@ def _smoke_payload() -> dict[str, Any]:
     }
 
 
-async def _generate_with_agent(benchmark: str, package_text: str, model: str) -> tuple[str, dict[str, int]]:
+async def _generate_with_agent(
+    benchmark: str,
+    *,
+    skill_root: Path,
+    workspace: Path,
+    model: str,
+) -> tuple[str, dict[str, int]]:
     from openai import AsyncOpenAI
-    from agents import Agent, Runner, set_default_openai_client, set_tracing_disabled
+    from agents import Agent, Runner, function_tool, set_default_openai_client, set_tracing_disabled
 
     load_dotenv()
     kwargs: dict[str, str] = {}
@@ -126,14 +180,58 @@ async def _generate_with_agent(benchmark: str, package_text: str, model: str) ->
         set_default_openai_client(AsyncOpenAI(**kwargs), use_for_tracing=False)
     set_tracing_disabled(os.environ.get("OPENAI_AGENTS_DISABLE_TRACING", "1") != "0")
 
-    agent = Agent(name="skill_compressor_builder", instructions=BUILDER_PROMPT, model=model)
+    sandbox = BuilderToolSandbox(skill_root=skill_root, workspace=workspace)
+
+    def _call_tool(fn, *args: str) -> str:
+        try:
+            result = fn(*args)
+            if isinstance(result, str):
+                return result
+            return json.dumps(result, indent=2)
+        except Exception as exc:
+            return f"ERROR: {type(exc).__name__}: {exc}"
+
+    @function_tool
+    def list_files() -> str:
+        """List files in the active compressor generator skill package."""
+        return _call_tool(sandbox.list_files)
+
+    @function_tool
+    def read_file(path: str) -> str:
+        """Read one file from the active compressor generator skill package."""
+        return _call_tool(sandbox.read_file, path)
+
+    @function_tool
+    def write_file(path: str, content: str) -> str:
+        """Write one file inside the builder workspace. Use compressor.py for the final module."""
+        return _call_tool(sandbox.write_file, path, content)
+
+    @function_tool
+    def run_validation() -> str:
+        """Validate builder_workspace/compressor.py against the strict runtime contract."""
+        return _call_tool(sandbox.run_validation)
+
+    package = load_skill_package(skill_root)
+    agent = Agent(
+        name="skill_compressor_builder",
+        instructions=BUILDER_PROMPT,
+        tools=[list_files, read_file, write_file, run_validation],
+        model=model,
+    )
     prompt = (
         f"Benchmark: {benchmark}\n\n"
-        "Skill package content follows. Generate the compressor module now.\n\n"
-        f"{package_text}"
+        f"Skill name: {package.name}\n"
+        f"Skill description: {package.description}\n\n"
+        "SKILL.md body follows. Use tools to inspect any referenced package files before writing compressor.py.\n\n"
+        f"{package.skill_md}\n\n"
+        "Available package files:\n"
+        f"{json.dumps(sandbox.list_files(), indent=2)}\n"
     )
-    result = await Runner.run(agent, input=prompt, max_turns=1)
-    source = _extract_python_source(str(result.final_output))
+    result = await Runner.run(agent, input=prompt, max_turns=12)
+    compressor_path = workspace / "compressor.py"
+    if not compressor_path.exists():
+        raise RuntimeError("builder did not write compressor.py with the write_file tool")
+    source = compressor_path.read_text()
     usage = {"input_tokens": 0, "output_tokens": 0}
     for response in getattr(result, "raw_responses", []):
         raw_usage = getattr(response, "usage", None)
@@ -181,7 +279,15 @@ def main() -> int:
         source = ""
         last_error: Exception | None = None
         for attempt in range(1, 4):
-            source, usage = asyncio.run(_generate_with_agent(args.benchmark, package_text, args.model))
+            builder_workspace = out_dir / "builder_workspace"
+            source, usage = asyncio.run(
+                _generate_with_agent(
+                    args.benchmark,
+                    skill_root=generator_skill_root,
+                    workspace=builder_workspace,
+                    model=args.model,
+                )
+            )
             manifest = {
                 "benchmark": args.benchmark,
                 "skill_kind": "generator",
@@ -191,6 +297,7 @@ def main() -> int:
                 "builder_model": args.model,
                 "builder_input_tokens": usage["input_tokens"],
                 "builder_output_tokens": usage["output_tokens"],
+                "builder_workspace": str(builder_workspace),
                 "allow_identity": False,
                 "builder_attempt": attempt,
             }

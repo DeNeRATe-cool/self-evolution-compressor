@@ -50,9 +50,7 @@ def main() -> int:
                 "status": "ok",
                 "compressor": str(args.compressor),
                 "runtime_ms": runtime_ms,
-                "kept": len(result.get("kept_item_ids", [])),
-                "dropped": len(result.get("dropped_item_ids", [])),
-                "summaries": len(result.get("summary_items", [])),
+                "compressed_items": len(result["compressed_input_items"]),
             },
             indent=2,
         )

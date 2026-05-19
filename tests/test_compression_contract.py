@@ -12,12 +12,16 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from context_compression.generated_compressor import FORBIDDEN_ATTRS, call_generated_compressor
+from context_compression.generated_compressor import (
+    FORBIDDEN_ATTRS,
+    GeneratedCompressorError,
+    call_generated_compressor,
+)
 from context_compression.runtime_filter import build_call_model_input_filter
 from context_compression.skill_loader import load_skill_package
 from context_compression.trace import TraceWriter
 from data_download import prepare_hotpotqa, prepare_spreadsheetbench
-from scripts.build_compressor import BUILDER_PROMPT
+from scripts.build_compressor import BUILDER_PROMPT, BuilderToolSandbox
 from scripts import run_benchmark
 
 
@@ -54,6 +58,13 @@ class CompressionContractTests(unittest.TestCase):
             asyncio.run(filter_fn(data))
             self.assertTrue((Path(tmp) / "compression_trace.jsonl").exists())
             self.assertTrue((Path(tmp) / "token_ledger.json").exists())
+            history = (Path(tmp) / "compression_history.jsonl").read_text().splitlines()
+            self.assertEqual(len(history), 1)
+            payload = json.loads(history[0])
+            self.assertEqual(payload["call_index"], 1)
+            self.assertEqual(payload["original_input_items"], items)
+            self.assertEqual(payload["compressed_input_items"], items)
+            self.assertTrue(payload["fallback_used"])
 
     def test_generated_filter_compresses_single_large_item(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -64,14 +75,7 @@ def compress(payload: dict) -> dict:
     items = list(payload["input_items"])
     item = dict(items[0])
     item["content"] = item["content"][:400]
-    return {
-        "compressed_input_items": [item],
-        "kept_item_ids": ["0:user"],
-        "dropped_item_ids": [],
-        "summary_items": [{"id": "0:user", "summary": item["content"]}],
-        "rationale": "trimmed one large item",
-        "risk_level": "low",
-    }
+    return {"compressed_input_items": [item]}
 """
             )
             writer = TraceWriter(tmp)
@@ -97,14 +101,7 @@ def compress(payload: dict) -> dict:
     items = list(payload["input_items"])
     item = dict(items[0])
     item["content"] = item["content"][:220]
-    return {
-        "compressed_input_items": [item],
-        "kept_item_ids": ["0:user"],
-        "dropped_item_ids": [],
-        "summary_items": [{"id": "0:user", "summary": "trimmed despite being under budget"}],
-        "rationale": "trimmed under-budget input",
-        "risk_level": "low",
-    }
+    return {"compressed_input_items": [item]}
 """
             )
             content = "Question: keep this. Output path: /task/answer.txt. " + ("compressible text. " * 100)
@@ -137,6 +134,10 @@ def compress(payload: dict) -> dict:
             self.assertEqual(output, items)
             ledger = (Path(tmp) / "token_ledger.json").read_text()
             self.assertIn('"fallback_calls": 1', ledger)
+            history = json.loads((Path(tmp) / "compression_history.jsonl").read_text().splitlines()[0])
+            self.assertEqual(history["original_input_items"], items)
+            self.assertEqual(history["compressed_input_items"], items)
+            self.assertTrue(history["fallback_used"])
 
     def test_skill_loader_loads_all_package_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -244,24 +245,15 @@ def compress(payload: dict) -> dict:
             compressor = base_dir / "demo" / "latest" / "compressor.py"
             compressed, _ = call_generated_compressor(compressor, payload)
             self.assertEqual(compressed["compressed_input_items"], payload["input_items"])
-            self.assertEqual(compressed["dropped_item_ids"], [])
-            self.assertEqual(compressed["summary_items"], [])
 
-    def test_generated_validation_allows_no_token_savings(self) -> None:
+    def test_generated_validation_accepts_only_new_minimal_schema(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             compressor = Path(tmp) / "compressor.py"
             compressor.write_text(
                 """
 def compress(payload: dict) -> dict:
     items = list(payload["input_items"])
-    return {
-        "compressed_input_items": items,
-        "kept_item_ids": ["0:user"],
-        "dropped_item_ids": [],
-        "summary_items": [],
-        "rationale": "identity seed",
-        "risk_level": "low",
-    }
+    return {"compressed_input_items": items}
 """
             )
             payload = {
@@ -276,6 +268,66 @@ def compress(payload: dict) -> dict:
             compressed, _ = call_generated_compressor(compressor, payload)
             self.assertEqual(compressed["compressed_input_items"], payload["input_items"])
 
+    def test_generated_validation_rejects_legacy_schema_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            compressor = Path(tmp) / "compressor.py"
+            compressor.write_text(
+                """
+def compress(payload: dict) -> dict:
+    return {
+        "compressed_input_items": list(payload["input_items"]),
+        "kept_item_ids": ["0:user"],
+        "dropped_item_ids": [],
+        "summary_items": [],
+        "rationale": "legacy metadata",
+        "risk_level": "low",
+    }
+"""
+            )
+            payload = {
+                "instructions": "Use the strict new compressor schema.",
+                "input_items": [{"role": "user", "content": "Question: keep this."}],
+                "token_budget": 10,
+                "model": "gpt-5",
+                "benchmark": "demo",
+                "generator_skill_root": "",
+                "call_index": 1,
+            }
+            with self.assertRaisesRegex(GeneratedCompressorError, "unexpected keys"):
+                call_generated_compressor(compressor, payload)
+
+    def test_generated_validation_rejects_empty_compressed_items_for_nonempty_input(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            compressor = Path(tmp) / "compressor.py"
+            compressor.write_text("def compress(payload: dict) -> dict:\n    return {'compressed_input_items': []}\n")
+            payload = {
+                "instructions": "Use the strict new compressor schema.",
+                "input_items": [{"role": "user", "content": "Question: keep this."}],
+                "token_budget": 10,
+                "model": "gpt-5",
+                "benchmark": "demo",
+                "generator_skill_root": "",
+                "call_index": 1,
+            }
+            with self.assertRaisesRegex(GeneratedCompressorError, "non-empty"):
+                call_generated_compressor(compressor, payload)
+
+    def test_generated_validation_allows_empty_output_for_empty_input(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            compressor = Path(tmp) / "compressor.py"
+            compressor.write_text("def compress(payload: dict) -> dict:\n    return {'compressed_input_items': []}\n")
+            payload = {
+                "instructions": "Use the strict new compressor schema.",
+                "input_items": [],
+                "token_budget": 10,
+                "model": "gpt-5",
+                "benchmark": "demo",
+                "generator_skill_root": "",
+                "call_index": 1,
+            }
+            compressed, _ = call_generated_compressor(compressor, payload)
+            self.assertEqual(compressed["compressed_input_items"], [])
+
     def test_generated_validation_allows_strategy_to_drop_current_context(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             compressor = Path(tmp) / "compressor.py"
@@ -284,14 +336,7 @@ def compress(payload: dict) -> dict:
 def compress(payload: dict) -> dict:
     items = list(payload["input_items"])
     kept = [items[-1]]
-    return {
-        "compressed_input_items": kept,
-        "kept_item_ids": ["1:assistant"],
-        "dropped_item_ids": ["0:user"],
-        "summary_items": [],
-        "rationale": "deliberately aggressive strategy",
-        "risk_level": "low",
-    }
+    return {"compressed_input_items": kept}
 """
             )
             content = (
@@ -314,6 +359,30 @@ def compress(payload: dict) -> dict:
             }
             compressed, _ = call_generated_compressor(compressor, payload)
             self.assertEqual(compressed["compressed_input_items"], [payload["input_items"][-1]])
+
+    def test_builder_tool_sandbox_limits_reads_and_writes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            root = self._write_generator_skill(tmp_path)
+            (root / "references").mkdir()
+            (root / "references" / "domain.md").write_text("domain notes")
+            (root / "scripts").mkdir()
+            (root / "scripts" / "helper.py").write_text("print('helper')\n")
+            workspace = tmp_path / "builder-workspace"
+            sandbox = BuilderToolSandbox(skill_root=root, workspace=workspace)
+
+            self.assertIn("references/domain.md", sandbox.list_files())
+            self.assertEqual(sandbox.read_file("references/domain.md"), "domain notes")
+            sandbox.write_file(
+                "compressor.py",
+                "def compress(payload):\n    return {'compressed_input_items': list(payload.get('input_items') or [])}\n",
+            )
+            self.assertTrue((workspace / "compressor.py").exists())
+            self.assertIn('"status": "ok"', sandbox.run_validation())
+            with self.assertRaises(PermissionError):
+                sandbox.read_file("../secret.txt")
+            with self.assertRaises(PermissionError):
+                sandbox.write_file("../escape.py", "bad")
 
     def test_builder_prompt_is_format_focused(self) -> None:
         for attr in sorted(FORBIDDEN_ATTRS):
@@ -413,6 +482,33 @@ def compress(payload: dict) -> dict:
             self.assertTrue((task_dir / "environment" / "files" / "1_demo-1_input.xlsx").exists())
             self.assertTrue((task_dir / "environment" / "files" / "2_demo-1_answer.xlsx").exists())
             self.assertIn("Fill the answer cell.", (task_dir / "instruction.md").read_text())
+            task_toml = (task_dir / "task.toml").read_text()
+            self.assertIn('source = "/task/files/1_demo-1_output.xlsx"', task_toml)
+            self.assertIn('destination = "1_demo-1_output.xlsx"', task_toml)
+            self.assertIn('source = "/task/files/2_demo-1_output.xlsx"', task_toml)
+            self.assertIn('destination = "2_demo-1_output.xlsx"', task_toml)
+
+    def test_spreadsheet_local_source_copy_adds_output_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            source = tmp_path / "source" / "demo"
+            (source / "environment").mkdir(parents=True)
+            (source / "tests").mkdir()
+            (source / "task.toml").write_text('[metadata]\nname = "demo"\n')
+            (source / "instruction.md").write_text(
+                "You must save your output to:\n"
+                "- /task/files/1_demo_output.xlsx\n"
+                "- /task/files/2_demo_output.xlsx\n"
+            )
+            output = tmp_path / "tasks"
+
+            prepare_spreadsheetbench._copy_local_task(source, output)
+
+            task_toml = (output / "demo" / "task.toml").read_text()
+            self.assertIn('source = "/task/files/1_demo_output.xlsx"', task_toml)
+            self.assertIn('destination = "1_demo_output.xlsx"', task_toml)
+            self.assertIn('source = "/task/files/2_demo_output.xlsx"', task_toml)
+            self.assertIn('destination = "2_demo_output.xlsx"', task_toml)
 
     def test_run_benchmark_defaults_to_twenty_concurrent_tasks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -446,11 +542,6 @@ def compress(payload: dict) -> dict:
                     "type": "object",
                     "required": [
                         "compressed_input_items",
-                        "kept_item_ids",
-                        "dropped_item_ids",
-                        "summary_items",
-                        "rationale",
-                        "risk_level",
                     ],
                 }
             )
