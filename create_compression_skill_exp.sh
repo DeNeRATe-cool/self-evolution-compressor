@@ -5,20 +5,26 @@ set -euo pipefail
 usage() {
   cat >&2 <<'EOF'
 Usage:
-  create_compression_skill_exp.sh --benchmark <name> <exp_id>
-  create_compression_skill_exp.sh <exp_id> --benchmark <name>
+  create_compression_skill_exp.sh --benchmark <name> --api-key <key> <exp_id>
+  create_compression_skill_exp.sh <exp_id> --benchmark <name> --api-key <key>
 
 Options:
   --benchmark <name>  Benchmark directory to copy, for example hotpotqa.
+  --api-key  <key>    API key for codex-lab-init (or set CODEX_API_KEY env var).
+  --model    <model>  Model name passed to codex-lab-init (default: gpt-5.4-mini).
+  --api-base <url>    API base URL passed to codex-lab-init (default: https://api.tu-zi.com/v1).
   --force             Remove an existing destination before initializing.
 
 Example:
-  ./create_compression_skill_exp.sh --benchmark hotpotqa 3
+  ./create_compression_skill_exp.sh --benchmark hotpotqa --api-key sk-xxx 3
 EOF
 }
 
 BENCHMARK=""
 EXP_ID=""
+API_KEY="${CODEX_API_KEY:-}"
+MODEL="gpt-5.4-mini"
+API_BASE="https://api.tu-zi.com/v1"
 FORCE=0
 
 while [[ "$#" -gt 0 ]]; do
@@ -30,6 +36,33 @@ while [[ "$#" -gt 0 ]]; do
         exit 1
       fi
       BENCHMARK="$2"
+      shift 2
+      ;;
+    --api-key)
+      if [[ "$#" -lt 2 ]]; then
+        echo "error: --api-key requires a value." >&2
+        usage
+        exit 1
+      fi
+      API_KEY="$2"
+      shift 2
+      ;;
+    --model)
+      if [[ "$#" -lt 2 ]]; then
+        echo "error: --model requires a value." >&2
+        usage
+        exit 1
+      fi
+      MODEL="$2"
+      shift 2
+      ;;
+    --api-base)
+      if [[ "$#" -lt 2 ]]; then
+        echo "error: --api-base requires a value." >&2
+        usage
+        exit 1
+      fi
+      API_BASE="$2"
       shift 2
       ;;
     --force)
@@ -69,6 +102,12 @@ if [[ -z "${BENCHMARK}" || -z "${EXP_ID}" ]]; then
   exit 1
 fi
 
+if [[ -z "${API_KEY}" ]]; then
+  echo "error: --api-key is required (or set CODEX_API_KEY environment variable)." >&2
+  usage
+  exit 1
+fi
+
 if ! [[ "${BENCHMARK}" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
   echo "error: invalid benchmark name: ${BENCHMARK}" >&2
   exit 1
@@ -93,6 +132,11 @@ if ! command -v rsync >/dev/null 2>&1; then
   exit 1
 fi
 
+if ! command -v codex-lab-init >/dev/null 2>&1; then
+  echo "error: codex-lab-init is required." >&2
+  exit 1
+fi
+
 if [[ -e "${DST}" ]]; then
   if [[ "${FORCE}" -ne 1 ]]; then
     echo "error: destination already exists: ${DST}" >&2
@@ -102,7 +146,10 @@ if [[ -e "${DST}" ]]; then
   rm -rf "${DST}"
 fi
 
-mkdir -p "${DST}/benchmarks" "${DST}/.claude"
+# Initialize workspace with codex-lab-init (handles git init)
+printf '%s\n' "${API_KEY}" | codex-lab-init "${DST}" "${MODEL}" "${API_BASE}"
+
+mkdir -p "${DST}/benchmarks"
 
 copy_dir() {
   local from="$1"
@@ -159,15 +206,26 @@ for split_name in smoke dev; do
 done
 
 for name in .dockerignore .gitignore agent.py Dockerfile.base program.md pyproject.toml uv.lock; do
-  if [[ -f "${SRC}/${name}" ]]; then
-    cp -p "${SRC}/${name}" "${DST}/${name}"
-  else
+  if [[ ! -f "${SRC}/${name}" ]]; then
     echo "warning: optional source file missing, skipped: ${name}" >&2
+    continue
+  fi
+
+  if [[ "${name}" == ".gitignore" && -f "${DST}/${name}" ]]; then
+    # merge: append source rules that are not already present in destination
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+      grep -qxF "${line}" "${DST}/${name}" 2>/dev/null || printf '%s\n' "${line}" >> "${DST}/${name}"
+    done < "${SRC}/${name}"
+  else
+    cp -p "${SRC}/${name}" "${DST}/${name}"
   fi
 done
 
 if [[ -f "${DST}/.gitignore" ]]; then
   awk '$0 != "results.tsv" { print }' "${DST}/.gitignore" >"${DST}/.gitignore.tmp"
+  if ! grep -qxF '.claude/' "${DST}/.gitignore.tmp" 2>/dev/null; then
+    echo '.claude/' >> "${DST}/.gitignore.tmp"
+  fi
   mv "${DST}/.gitignore.tmp" "${DST}/.gitignore"
 fi
 
@@ -177,26 +235,13 @@ else
   echo "warning: ${SRC}/.env not found; OpenAI credentials must be provided separately." >&2
 fi
 
-cat >"${DST}/.claude/settings.local.json" <<'JSON'
-{
-  "autoMemoryEnabled": false,
-  "permissions": {
-    "defaultMode": "bypassPermissions",
-    "deny": [
-      "Skill"
-    ]
-  }
-}
-JSON
-
 cat >"${DST}/results.tsv" <<'EOF'
 commit	benchmark	split	mode	mechanism_family	score	passed	task_input_tokens	compressor_tokens	fallback_rate	status	description
 EOF
 
-git -C "${DST}" init -b main
 git -C "${DST}" add -A
 git -C "${DST}" -c user.name="compression-skill-exp" -c user.email="compression-skill-exp@example.invalid" \
   commit -m "initialize clean compression evolution environment"
 
 echo "Created clean self-evolution workspace: ${DST}"
-echo "Claude Code local settings disable skills and memory in: ${DST}/.claude/settings.local.json"
+echo "Model: ${MODEL} | API base: ${API_BASE}"

@@ -8,14 +8,7 @@ from pathlib import Path
 from context_compression.skill_loader import SkillValidationError, load_skill_package
 
 
-GENERATED_COMPRESSOR_KEYS = {
-    "compressed_input_items",
-    "kept_item_ids",
-    "dropped_item_ids",
-    "summary_items",
-    "rationale",
-    "risk_level",
-}
+GENERATED_COMPRESSOR_KEYS = {"compressed_input_items"}
 
 
 def _validate_generator_skill(skill_root: Path) -> None:
@@ -33,6 +26,9 @@ def _validate_generator_skill(skill_root: Path) -> None:
     missing = GENERATED_COMPRESSOR_KEYS - required
     if missing:
         raise SkillValidationError(f"Generator output schema missing required keys: {sorted(missing)}")
+    extras = required - GENERATED_COMPRESSOR_KEYS
+    if extras:
+        raise SkillValidationError(f"Generator output schema has legacy required keys: {sorted(extras)}")
 
 
 def main() -> int:
