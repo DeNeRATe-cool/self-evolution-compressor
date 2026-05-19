@@ -13,7 +13,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run Harbor benchmark for a split.")
     parser.add_argument("--tasks", default="tasks", help="Harbor tasks root")
     parser.add_argument("--job-name", default="latest")
-    parser.add_argument("--concurrency", "-n", default="20")
+    parser.add_argument("--concurrency", "-n", default="36")
     parser.add_argument("--limit", "-l", default=None)
     parser.add_argument("--mode", choices=["identity", "generated"], default="generated")
     parser.add_argument("--generator-skill-root", default=None)
