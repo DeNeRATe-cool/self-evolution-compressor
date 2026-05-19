@@ -103,11 +103,9 @@ def _compress_generated_input(
         original_tokens=original_tokens,
         compressed_tokens=compressed_tokens,
         compressor_runtime_ms=runtime_ms,
-        kept_item_ids=[str(x) for x in result.get("kept_item_ids", [])],
-        dropped_item_ids=[str(x) for x in result.get("dropped_item_ids", [])],
-        summary_items=list(result.get("summary_items", [])),
-        risk_level=result.get("risk_level", "medium"),
-        rationale=result.get("rationale", "Generated compressor applied."),
+        kept_item_ids=[_item_id(i, item) for i, item in enumerate(compressed_items)],
+        risk_level="low",
+        rationale="Generated compressor applied.",
     )
     return compressed_items, decision
 
@@ -162,7 +160,12 @@ def build_call_model_input_filter(
                 rationale="Identity compressor mode.",
             )
             if state.trace_writer:
-                state.trace_writer.record(decision)
+                state.trace_writer.record(
+                    decision,
+                    instructions=instructions,
+                    original_input_items=input_items,
+                    compressed_input_items=input_items,
+                )
             return _model_input_data(instructions, input_items)
 
         compressed_items, decision = _compress_generated_input(
@@ -183,7 +186,12 @@ def build_call_model_input_filter(
             model=state.model,
         )
         if state.trace_writer:
-            state.trace_writer.record(decision)
+            state.trace_writer.record(
+                decision,
+                instructions=instructions,
+                original_input_items=input_items,
+                compressed_input_items=compressed_items,
+            )
         return _model_input_data(instructions, compressed_items)
 
     return filter_fn

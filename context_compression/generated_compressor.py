@@ -9,14 +9,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-REQUIRED_OUTPUT_KEYS = {
-    "compressed_input_items",
-    "kept_item_ids",
-    "dropped_item_ids",
-    "summary_items",
-    "rationale",
-    "risk_level",
-}
+REQUIRED_OUTPUT_KEYS = {"compressed_input_items"}
 
 ALLOWED_IMPORT_ROOTS = {
     "__future__",
@@ -130,19 +123,19 @@ def load_generated_module(path: str | Path) -> ModuleType:
 def validate_compressor_output(result: Any, payload: dict[str, Any], *, allow_identity: bool = False) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise GeneratedCompressorError("compress() must return a JSON-like object")
-    missing = REQUIRED_OUTPUT_KEYS - set(result)
+    keys = set(result)
+    missing = REQUIRED_OUTPUT_KEYS - keys
     if missing:
         raise GeneratedCompressorError(f"compress() output missing keys: {sorted(missing)}")
+    unexpected = keys - REQUIRED_OUTPUT_KEYS
+    if unexpected:
+        raise GeneratedCompressorError(f"compress() output has unexpected keys: {sorted(unexpected)}")
     compressed_items = result.get("compressed_input_items")
-    if not isinstance(compressed_items, list) or not compressed_items:
-        raise GeneratedCompressorError("compressed_input_items must be a non-empty list")
-    for key in ("kept_item_ids", "dropped_item_ids", "summary_items"):
-        if not isinstance(result.get(key), list):
-            raise GeneratedCompressorError(f"{key} must be a list")
-    if not isinstance(result.get("rationale"), str):
-        raise GeneratedCompressorError("rationale must be a string")
-    if result.get("risk_level") not in {"low", "medium", "high"}:
-        raise GeneratedCompressorError("risk_level must be low, medium, or high")
+    if not isinstance(compressed_items, list):
+        raise GeneratedCompressorError("compressed_input_items must be a list")
+    input_items = payload.get("input_items") or []
+    if input_items and not compressed_items:
+        raise GeneratedCompressorError("compressed_input_items must be a non-empty list for non-empty input")
     return result
 
 

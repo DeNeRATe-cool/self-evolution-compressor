@@ -1,41 +1,13 @@
 {
   "type": "object",
   "required": [
-    "compressed_input_items",
-    "kept_item_ids",
-    "dropped_item_ids",
-    "summary_items",
-    "rationale",
-    "risk_level"
+    "compressed_input_items"
   ],
+  "additionalProperties": false,
   "properties": {
     "compressed_input_items": {
       "type": "array",
       "items": {}
-    },
-    "kept_item_ids": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "dropped_item_ids": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "summary_items": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      }
-    },
-    "rationale": {
-      "type": "string"
-    },
-    "risk_level": {
-      "enum": ["low", "medium", "high"]
     }
   }
 }
