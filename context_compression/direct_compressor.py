@@ -14,18 +14,37 @@ REQUIRED_OUTPUT_KEYS = {"compressed_input_items"}
 
 ALLOWED_IMPORT_ROOTS = {
     "__future__",
+    "base64",
+    "bisect",
     "collections",
+    "copy",
+    "csv",
     "dataclasses",
+    "datetime",
+    "decimal",
     "difflib",
+    "enum",
     "functools",
+    "heapq",
+    "html",
+    "io",
     "itertools",
     "json",
     "math",
+    "operator",
     "re",
     "statistics",
     "string",
+    "textwrap",
     "time",
     "typing",
+    "unicodedata",
+    "zipfile",
+    "numpy",
+    "openpyxl",
+    "pandas",
+    "pydantic",
+    "tiktoken",
 }
 
 FORBIDDEN_NAMES = {
@@ -40,22 +59,39 @@ FORBIDDEN_NAMES = {
 }
 
 FORBIDDEN_ATTRS = {
-    "system",
-    "popen",
-    "spawn",
-    "fork",
-    "execv",
-    "execve",
-    "remove",
-    "unlink",
-    "rmdir",
-    "rename",
-    "replace",
     "chmod",
     "chown",
+    "execv",
+    "execve",
+    "fork",
+    "popen",
+    "rmdir",
+    "save",
+    "spawn",
+    "system",
+    "truncate",
+    "unlink",
+    "write",
+    "write_bytes",
+    "write_text",
+    "writelines",
 }
 
-FORBIDDEN_MODULE_NAMES = {"subprocess", "socket", "requests", "urllib", "httpx", "openai", "os", "sys"}
+FORBIDDEN_MODULE_NAMES = {
+    "builtins",
+    "importlib",
+    "marshal",
+    "openai",
+    "os",
+    "pickle",
+    "requests",
+    "shutil",
+    "socket",
+    "subprocess",
+    "sys",
+    "urllib",
+    "httpx",
+}
 
 
 class DirectCompressorError(RuntimeError):

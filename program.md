@@ -53,7 +53,7 @@ The returned dict must include:
 
 - `compressed_input_items`
 
-The compressor must be deterministic, local Python and must return the fixed output format. It must not hardcode task IDs, exact answers, exact verifier outputs, or one-off sample strings.
+The compressor must be deterministic, local Python and must return the fixed output format. It may use local helper modules and local compute libraries available in this repo, including standard-library text/math/data tools plus `numpy`, `pandas`, `openpyxl`, `pydantic`, and `tiktoken`. It must not hardcode task IDs, exact answers, exact verifier outputs, or one-off sample strings, and it must not use network calls, subprocesses, OpenAI/client calls, dynamic code execution, or filesystem mutation.
 
 ## Experiment Loop
 

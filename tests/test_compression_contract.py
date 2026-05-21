@@ -219,6 +219,74 @@ def keep_first(items):
             compressed, _ = call_direct_compressor(root, payload)
             self.assertEqual(compressed["compressed_input_items"], [payload["input_items"][0]])
 
+    def test_direct_validation_allows_local_compute_libraries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._write_direct_compressor(
+                Path(tmp),
+                """
+import numpy as np
+import openpyxl
+import pandas as pd
+import tiktoken
+from textwrap import shorten
+
+def compress(payload: dict) -> dict:
+    rows = pd.DataFrame(
+        [
+            {"index": index, "content": item["content"], "length": len(item["content"])}
+            for index, item in enumerate(payload["input_items"])
+        ]
+    )
+    encoding = tiktoken.get_encoding("cl100k_base")
+    order = np.argsort(rows["length"].to_numpy()).tolist()
+    workbook = openpyxl.Workbook()
+    workbook.active["A1"] = "local compute smoke"
+    kept = []
+    for row_index in order[:1]:
+        item = dict(payload["input_items"][int(row_index)])
+        item["content"] = shorten(item["content"], width=len(encoding.encode(item["content"])) + 40)
+        kept.append(item)
+    return {"compressed_input_items": kept}
+""",
+            )
+            payload = {
+                "instructions": "Use richer local compute libraries.",
+                "input_items": [
+                    {"role": "user", "content": "long " * 100},
+                    {"role": "user", "content": "short important"},
+                ],
+                "token_budget": 10,
+                "model": "gpt-5",
+                "benchmark": "demo",
+                "compressor_root": str(root),
+                "call_index": 1,
+            }
+            compressed, _ = call_direct_compressor(root, payload)
+            self.assertEqual(compressed["compressed_input_items"][0]["content"], "short important")
+
+    def test_direct_validation_allows_normal_text_transform_attributes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._write_direct_compressor(
+                Path(tmp),
+                """
+def compress(payload: dict) -> dict:
+    item = dict(payload["input_items"][0])
+    item["content"] = item["content"].replace("noise", "").strip()
+    return {"compressed_input_items": [item]}
+""",
+            )
+            payload = {
+                "instructions": "Use ordinary text transforms.",
+                "input_items": [{"role": "user", "content": "important noise noise"}],
+                "token_budget": 10,
+                "model": "gpt-5",
+                "benchmark": "demo",
+                "compressor_root": str(root),
+                "call_index": 1,
+            }
+            compressed, _ = call_direct_compressor(root, payload)
+            self.assertEqual(compressed["compressed_input_items"][0]["content"], "important")
+
     def test_compression_decision_has_only_current_direct_fields(self) -> None:
         self.assertEqual(
             set(CompressionDecision.model_fields),
@@ -353,6 +421,30 @@ def compress(payload: dict) -> dict:
             }
             with self.assertRaisesRegex(DirectCompressorError, "Forbidden import"):
                 call_direct_compressor(root, payload)
+
+    def test_direct_validation_rejects_network_and_llm_imports(self) -> None:
+        for import_name in ("requests", "urllib.request", "httpx", "socket", "openai"):
+            with self.subTest(import_name=import_name), tempfile.TemporaryDirectory() as tmp:
+                root = self._write_direct_compressor(
+                    Path(tmp),
+                    f"""
+import {import_name}
+
+def compress(payload: dict) -> dict:
+    return {{"compressed_input_items": list(payload["input_items"])}}
+""",
+                )
+                payload = {
+                    "instructions": "Reject external calls.",
+                    "input_items": [{"role": "user", "content": "Question: keep this."}],
+                    "token_budget": 10,
+                    "model": "gpt-5",
+                    "benchmark": "demo",
+                    "compressor_root": str(root),
+                    "call_index": 1,
+                }
+                with self.assertRaisesRegex(DirectCompressorError, "Forbidden import"):
+                    call_direct_compressor(root, payload)
 
     def test_direct_validation_rejects_forbidden_attribute_names(self) -> None:
         for attr in sorted(FORBIDDEN_ATTRS):
