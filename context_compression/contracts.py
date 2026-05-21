@@ -5,23 +5,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
-class SkillFile(BaseModel):
-    path: str
-    kind: Literal["skill", "reference", "asset", "agent_metadata"]
-    text: str | None = None
-
-
-class SkillPackage(BaseModel):
-    name: str
-    description: str
-    root: str
-    skill_md: str
-    files: list[SkillFile] = Field(default_factory=list)
-
-
 class CompressionDecision(BaseModel):
     call_index: int
-    mode: Literal["identity", "generated"]
+    mode: Literal["identity", "direct"]
     original_tokens: int
     compressed_tokens: int
     compressor_tokens: int = 0

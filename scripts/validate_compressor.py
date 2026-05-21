@@ -5,10 +5,16 @@ import argparse
 import json
 from pathlib import Path
 
-from context_compression.generated_compressor import GeneratedCompressorError, call_generated_compressor, validate_generated_source
+from context_compression.direct_compressor import (
+    DirectCompressorError,
+    call_direct_compressor,
+    compressor_entrypoint,
+    compressor_package_hash,
+    validate_compressor_package,
+)
 
 
-def _smoke_payload() -> dict:
+def _smoke_payload(compressor_root: Path) -> dict:
     long_passage = (
         "Question: Which founder approved the film 24 Hours on Craigslist? "
         "Output path: /task/answer.txt. "
@@ -22,33 +28,33 @@ def _smoke_payload() -> dict:
         "token_budget": 500,
         "model": "gpt-5",
         "benchmark": "smoke",
-        "generator_skill_root": "",
+        "compressor_root": str(compressor_root),
         "call_index": 1,
     }
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate a generated compressor module.")
-    parser.add_argument("compressor", type=Path)
+    parser = argparse.ArgumentParser(description="Validate a direct compressor package.")
+    parser.add_argument("compressor_root", type=Path)
     parser.add_argument("--timeout-sec", type=float, default=5.0)
-    parser.add_argument("--allow-identity", action="store_true", help="Allow a compressor that returns all input items unchanged.")
     args = parser.parse_args()
     try:
-        validate_generated_source(args.compressor)
-        result, runtime_ms = call_generated_compressor(
-            args.compressor,
-            _smoke_payload(),
+        entrypoint = validate_compressor_package(args.compressor_root)
+        result, runtime_ms = call_direct_compressor(
+            args.compressor_root,
+            _smoke_payload(args.compressor_root),
             timeout_sec=args.timeout_sec,
-            allow_identity=args.allow_identity,
         )
-    except GeneratedCompressorError as exc:
+    except DirectCompressorError as exc:
         print(f"invalid: {exc}")
         return 1
     print(
         json.dumps(
             {
                 "status": "ok",
-                "compressor": str(args.compressor),
+                "compressor_root": str(args.compressor_root),
+                "entrypoint": str(entrypoint),
+                "package_hash": compressor_package_hash(args.compressor_root),
                 "runtime_ms": runtime_ms,
                 "compressed_items": len(result["compressed_input_items"]),
             },

@@ -44,7 +44,8 @@
 - 开始实验：切换到实验目录，然后进行长程自动实验并给出 prompt
 
   ```
-  Hi have a look at program.md and let's kick off a new experiment!
+  Hi have a look at program.md and let's kick off a new experiment! # Claude Code
+  /goal Follow program.md as the full specification. Run the eval-driven experiment loop until the benchmark score reaches at least 80%, while optimizing for token efficiency throughout.
   ```
 
 ## Appendix
@@ -122,8 +123,7 @@ chmod 600 "$ISO_DIR/.env"
 
 cat > "$CODEX_HOME_DIR/config.toml" <<EOF
 model = "$MODEL"
-model_provider = "openai"
-openai_base_url = "$BASE_URL"
+model_provider = "tuzi"
 
 forced_login_method = "api"
 
@@ -137,11 +137,18 @@ project_doc_max_bytes = 0
 approval_policy = "on-request"
 sandbox_mode = "workspace-write"
 
+[model_providers.tuzi]
+name = "Tuzi"
+base_url = "$BASE_URL"
+env_key = "OPENAI_API_KEY"
+wire_api = "responses"
+
 [features]
 hooks = false
 plugin_hooks = false
 memories = false
 skill_mcp_dependency_install = false
+goals = true
 
 [memories]
 use_memories = false

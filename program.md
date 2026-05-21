@@ -1,42 +1,38 @@
 # compression-skill-autoagent
 
-You are a meta agent evolving a benchmark-specific **compressor generator skill**.
+You are a meta agent evolving a benchmark-specific **compressor package**.
 
-Your job is not to solve SpreadsheetBench tasks directly and not to hand-edit the generated compressor artifact. Your job is to evolve the active generator skill so the builder agent can discover better `compress(payload: dict) -> dict` context compressors for the fixed task-agent harness.
+Your job is not to solve SpreadsheetBench tasks directly. Your job is to evolve the active compressor package so the fixed task-agent harness can call a better `compress(payload: dict) -> dict` context compressor before every LLM request.
 
 ## Writable Targets
 
 The editable target is:
 
 ```text
-benchmarks/spreadsheetbench/skills/spreadsheetbench-compressor-generator/
+benchmarks/spreadsheetbench/compressors/spreadsheetbench-compressor/
 ```
 
-This directory is the work area. The starting skill is intentionally minimal:
+This directory is the work area. The starting compressor is intentionally minimal:
 
-- `SKILL.md` may begin with an identity-style or most-recent-message-style compressor idea.
-- `assets/output_schema.json` is the generated compressor output contract and should stay aligned with the fixed interface.
-- `references/` should hold durable benchmark findings, failure modes, and experiment conclusions.
-- `scripts/` should hold reusable package-local analysis or compressor-design helpers.
-- Other files are optional evolutionary memory. You may add, rewrite, rename, or remove them when experiments justify it.
-- Do not preserve guidance just because it exists. Keep only guidance that earns its place in benchmark results.
+- `compressor.py` must define `compress(payload: dict) -> dict`.
+- Local helper `.py` files are allowed when the compressor imports them directly.
+- Notes, references, and reusable analysis helpers are optional evolutionary memory.
+- You may add, rewrite, rename, or remove package files when experiments justify it.
+- Do not preserve code or guidance just because it exists. Keep only behavior that earns its place in benchmark results.
 
 ## Read-Only Inputs
 
 Use these as fixed context:
 
 - `program.md`
-- the active generator skill directory
+- the active compressor package directory
 - latest job summaries, token ledgers, compression traces, and verifier results under `jobs/`
-- generated compressor manifests under `.generated/compressors/`
 
-Treat `agent.py`, `context_compression/`, `scripts/`, `tests/`, Harbor tasks, verifiers, and benchmark data as black-box harness code, and do not read the content before you need to debug by reading the original black box script. Also, do not modify them during self-evolution. If a command shows a harness blocker, stop and report the blocker instead of patching around it in the skill.
+Treat `agent.py`, `context_compression/`, `scripts/`, `tests/`, Harbor tasks, verifiers, and benchmark data as black-box harness code, and do not read the content before you need to debug by reading the original black box script. Also, do not modify them during self-evolution. If a command shows a harness blocker, stop and report the blocker instead of patching around it in the compressor package.
 
 ## Fixed Interfaces
 
-The builder command reads the active generator skill and writes a generated compressor module.
-
-The generated compressor must define:
+The active compressor package must include `compressor.py`, and that file must define:
 
 ```python
 def compress(payload: dict) -> dict:
@@ -50,14 +46,14 @@ The input `payload` dict contains:
 - `token_budget`: target context budget for the compressor to consider
 - `model`: task-agent model name
 - `benchmark`: active benchmark name
-- `generator_skill_root`: active generator skill directory
+- `compressor_root`: active compressor package directory
 - `call_index`: 1-based model-call number within the task run
 
 The returned dict must include:
 
 - `compressed_input_items`
 
-The generated compressor must be deterministic, standalone Python and must return the fixed output format. It must not hardcode task IDs, exact answers, exact verifier outputs, or one-off sample strings.
+The compressor must be deterministic, local Python and must return the fixed output format. It must not hardcode task IDs, exact answers, exact verifier outputs, or one-off sample strings.
 
 ## Experiment Loop
 
@@ -70,21 +66,17 @@ Use only two active task splits:
 
 1. Confirm the active benchmark is `spreadsheetbench`.
 2. Read `results.tsv` if present and identify the best retained run for the same split without deleting, sorting, or rewriting any row.
-3. Inspect only concise evidence from the latest jobs: verifier failures, token ledgers, compression traces, and generated compressor manifests.
-4. Choose one falsifiable mechanism hypothesis and one general generator-skill change. Early in the run, prefer diverse exploration over local polishing.
-5. Edit only `benchmarks/spreadsheetbench/skills/spreadsheetbench-compressor-generator/`.
-6. Validate the generator skill:
-   `uv run python scripts/validate_skill.py --kind generator benchmarks/spreadsheetbench/skills/spreadsheetbench-compressor-generator`
-7. Build the generated compressor:
-   `uv run python scripts/build_compressor.py --benchmark spreadsheetbench --generator-skill-root benchmarks/spreadsheetbench/skills/spreadsheetbench-compressor-generator`
-8. Validate the generated compressor:
-   `uv run python scripts/validate_generated_compressor.py .generated/compressors/spreadsheetbench/latest/compressor.py`
-9. Run the benchmark in generated-compressor mode with a unique job name:
-   `uv run python scripts/run_benchmark.py --tasks tasks/<split> --job-name spreadsheetbench-<split>-generated-<timestamp> --mode generated --benchmark spreadsheetbench --generator-skill-root benchmarks/spreadsheetbench/skills/spreadsheetbench-compressor-generator`
-10. Compare against the best retained run:
-    `uv run python scripts/compare_results.py jobs/<candidate> --best jobs/<best>`
-11. Keep or discard using the rules below.
-12. Append one row for the completed run to `results.tsv`.
+3. Inspect only concise evidence from the latest jobs: verifier failures, token ledgers, compression traces, and logged compressor package snapshots.
+4. Choose one falsifiable mechanism hypothesis and one general compressor-package change. Early in the run, prefer diverse exploration over local polishing.
+5. Edit only `benchmarks/spreadsheetbench/compressors/spreadsheetbench-compressor/`.
+6. Validate the compressor package:
+   `uv run python scripts/validate_compressor.py benchmarks/spreadsheetbench/compressors/spreadsheetbench-compressor`
+7. Run the benchmark in direct-compressor mode with a unique job name:
+   `uv run python scripts/run_benchmark.py --tasks tasks/<split> --job-name spreadsheetbench-<split>-direct-<timestamp> --mode direct --benchmark spreadsheetbench`
+8. Compare against the best retained run:
+   `uv run python scripts/compare_results.py jobs/<candidate> --best jobs/<best>`
+9. Keep or discard using the rules below.
+10. Append one row for the completed run to `results.tsv`.
 
 ## Hypothesis Validation
 
@@ -96,7 +88,7 @@ If several runs in the same mechanism family are disconfirmed, switch families b
 
 ## Baseline Rule
 
-Before optimizing `tasks/dev`, record an identity baseline for `tasks/dev`:
+Before optimizing `tasks/dev`, record an identity baseline for `tasks/dev` and append one row to `results.tsv`:
 
 ```bash
 uv run python scripts/run_benchmark.py --tasks tasks/dev --job-name spreadsheetbench-dev-identity-<timestamp> --mode identity --benchmark spreadsheetbench
@@ -106,21 +98,20 @@ Never use `tasks/smoke` for keep/discard decisions, and never compare runs acros
 
 ## Keep / Discard Rules
 
-Keep a generator-skill change if:
+Keep a compressor-package change if:
 
 - success rate improves, or
 - success rate is within 1 percentage point of the best retained run and task-agent input tokens drop by at least 10%.
 
-Discard a generator-skill change if:
+Discard a compressor-package change if:
 
 - success rate drops by more than 1 percentage point,
 - token reduction is not meaningful,
 - fallback rate exceeds 20%,
-- generator skill validation fails,
-- generated compressor validation fails,
+- compressor package validation fails,
 - the change hardcodes task IDs, exact answers, exact verifier outputs, or one-off sample strings.
 
-On keep, commit only the active generator skill directory. On discard, revert only the active generator skill directory and keep the run artifacts as learning signal.
+On keep, commit only the active compressor package directory. On discard, revert only the active compressor package directory and keep the run artifacts as learning signal.
 
 ## Results Log
 
@@ -134,9 +125,9 @@ Use `mechanism_family` for the broad direction under test, such as `semantic-sel
 
 ## Exploration Guidance
 
-The initial skill is not meant to be good. Treat it as a seed for self-evolution, not as a finished compression policy.
+The initial compressor is not meant to be good. Treat it as a seed for self-evolution, not as a finished compression policy.
 
-Explore broad families of compressor skills, for example:
+Explore broad families of compressor implementations, for example:
 
 - semantic-selection: preserve meaning, relevance, entailment paths, or query/evidence similarity
 - statistical-ranking: use counts, lengths, rarity, variance, salience, or other data-science signals
@@ -144,7 +135,7 @@ Explore broad families of compressor skills, for example:
 - conversation-state-modeling: model task progress, tool-use state, uncertainty, failures, and pending goals
 - adaptive-policy-learning: infer policies from past traces, retained runs, failed runs, or simple learned thresholds
 
-Do not assume any family is correct before measuring it. A useful iteration can add a new strategy, remove a misleading rule, split guidance into a new package file, delete a package file, or simplify the skill after a bad result.
+Do not assume any family is correct before measuring it. A useful iteration can add a new strategy, remove misleading code, split helpers into a new package file, delete a package file, or simplify the compressor after a bad result.
 
 Improve one general hypothesis per iteration. The hypothesis should be about reusable compression behavior, not about one exact task sample.
 

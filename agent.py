@@ -13,6 +13,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from context_compression import build_call_model_input_filter
+from context_compression.direct_compressor import compressor_package_hash
 from context_compression.trace import TraceWriter
 
 try:
@@ -106,28 +107,29 @@ def create_agent(environment: BaseEnvironment) -> Agent:
 
 def create_run_config(logs_dir: Path) -> RunConfig:
     mode = os.environ.get("COMPRESSOR_MODE", "identity")
-    generator_skill_root = os.environ.get("COMPRESSOR_GENERATOR_SKILL_ROOT")
     benchmark = os.environ.get("COMPRESSOR_BENCHMARK", "unknown")
     token_budget = int(os.environ.get("COMPRESSOR_TOKEN_BUDGET", "12000"))
-    generated_path = os.environ.get("COMPRESSOR_GENERATED_PATH")
-    generated_timeout_sec = float(os.environ.get("COMPRESSOR_GENERATED_TIMEOUT_SEC", "5"))
-    allow_identity_compressor = os.environ.get("COMPRESSOR_ALLOW_IDENTITY", "0") == "1"
+    compressor_root = os.environ.get("COMPRESSOR_ROOT")
+    compressor_timeout_sec = float(os.environ.get("COMPRESSOR_TIMEOUT_SEC", "5"))
     trace_writer = TraceWriter(logs_dir)
-    if generated_path and Path(generated_path).exists():
-        generated_source = Path(generated_path)
-        shutil.copy2(generated_source, logs_dir / "generated_compressor.py")
-        generated_manifest = generated_source.with_name("compressor_manifest.json")
-        if generated_manifest.exists():
-            shutil.copy2(generated_manifest, logs_dir / "compressor_manifest.json")
+    compressor_hash = None
+    if compressor_root and Path(compressor_root).exists():
+        source_root = Path(compressor_root)
+        compressor_hash = compressor_package_hash(source_root)
+        shutil.copytree(
+            source_root,
+            logs_dir / "compressor_package",
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+        )
     trace_writer.write_extra(
         "compression_config.json",
         {
             "mode": mode,
-            "generator_skill_root": generator_skill_root,
             "benchmark": benchmark,
-            "generated_path": generated_path,
+            "compressor_root": compressor_root,
+            "compressor_hash": compressor_hash,
             "token_budget": token_budget,
-            "allow_identity_compressor": allow_identity_compressor,
         },
     )
     return RunConfig(
@@ -136,11 +138,9 @@ def create_run_config(logs_dir: Path) -> RunConfig:
             model=MODEL,
             token_budget=token_budget,
             trace_writer=trace_writer,
-            generated_path=generated_path,
             benchmark=benchmark,
-            generator_skill_root=generator_skill_root,
-            generated_timeout_sec=generated_timeout_sec,
-            allow_identity_compressor=allow_identity_compressor,
+            compressor_root=compressor_root,
+            compressor_timeout_sec=compressor_timeout_sec,
         )
     )
 

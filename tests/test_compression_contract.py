@@ -12,16 +12,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from context_compression.generated_compressor import (
+from context_compression.direct_compressor import (
     FORBIDDEN_ATTRS,
-    GeneratedCompressorError,
-    call_generated_compressor,
+    DirectCompressorError,
+    call_direct_compressor,
 )
 from context_compression.runtime_filter import build_call_model_input_filter
-from context_compression.skill_loader import load_skill_package
 from context_compression.trace import TraceWriter
 from data_download import prepare_hotpotqa, prepare_spreadsheetbench
-from scripts.build_compressor import BUILDER_PROMPT, BuilderToolSandbox
 from scripts import run_benchmark
 
 
@@ -44,16 +42,16 @@ class CompressionContractTests(unittest.TestCase):
         output = result["input"] if isinstance(result, dict) else result.input
         self.assertEqual(output, model_data.input)
 
-    def test_generated_filter_writes_ledger(self) -> None:
+    def test_direct_filter_writes_ledger(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             writer = TraceWriter(tmp)
             items = [{"role": "user", "content": f"old stdout duplicate log {i}" * 20} for i in range(10)]
             data = SimpleNamespace(instructions="system", input=items)
             filter_fn = build_call_model_input_filter(
-                mode="generated",
+                mode="direct",
                 token_budget=10,
                 trace_writer=writer,
-                generated_path=str(Path(tmp) / "missing.py"),
+                compressor_root=str(Path(tmp) / "missing-package"),
             )
             asyncio.run(filter_fn(data))
             self.assertTrue((Path(tmp) / "compression_trace.jsonl").exists())
@@ -66,68 +64,70 @@ class CompressionContractTests(unittest.TestCase):
             self.assertEqual(payload["compressed_input_items"], items)
             self.assertTrue(payload["fallback_used"])
 
-    def test_generated_filter_compresses_single_large_item(self) -> None:
+    def test_direct_filter_compresses_single_large_item(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            compressor = Path(tmp) / "compressor.py"
-            compressor.write_text(
+            root = self._write_direct_compressor(
+                Path(tmp),
                 """
 def compress(payload: dict) -> dict:
     items = list(payload["input_items"])
     item = dict(items[0])
     item["content"] = item["content"][:400]
     return {"compressed_input_items": [item]}
-"""
+""",
             )
             writer = TraceWriter(tmp)
             content = "Question: keep this.\n\nOutput path: /task/answer.txt.\n" + ("irrelevant text. " * 400)
             data = SimpleNamespace(instructions="system", input=[{"role": "user", "content": content}])
             filter_fn = build_call_model_input_filter(
-                mode="generated",
+                mode="direct",
                 token_budget=100,
                 trace_writer=writer,
-                generated_path=str(compressor),
+                compressor_root=str(root),
             )
             result = asyncio.run(filter_fn(data))
             output = result["input"] if isinstance(result, dict) else result.input
             self.assertLess(len(output[0]["content"]), len(content))
             self.assertIn("Output path", output[0]["content"])
 
-    def test_generated_filter_invokes_compressor_below_token_budget(self) -> None:
+    def test_direct_filter_invokes_compressor_below_token_budget(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            compressor = Path(tmp) / "compressor.py"
-            compressor.write_text(
+            root = self._write_direct_compressor(
+                Path(tmp),
                 """
 def compress(payload: dict) -> dict:
     items = list(payload["input_items"])
     item = dict(items[0])
     item["content"] = item["content"][:220]
     return {"compressed_input_items": [item]}
-"""
+""",
             )
             content = "Question: keep this. Output path: /task/answer.txt. " + ("compressible text. " * 100)
             data = SimpleNamespace(instructions="system", input=[{"role": "user", "content": content}])
             filter_fn = build_call_model_input_filter(
-                mode="generated",
+                mode="direct",
                 token_budget=999999,
-                generated_path=str(compressor),
+                compressor_root=str(root),
             )
             result = asyncio.run(filter_fn(data))
             output = result["input"] if isinstance(result, dict) else result.input
             self.assertLess(len(output[0]["content"]), len(content))
             self.assertIn("Output path", output[0]["content"])
 
-    def test_generated_filter_falls_back_on_invalid_output(self) -> None:
+    def test_direct_filter_falls_back_on_invalid_output(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            compressor = Path(tmp) / "compressor.py"
-            compressor.write_text("def compress(payload: dict) -> dict:\n    return {'bad': True}\n")
+            root = self._write_direct_compressor(
+                Path(tmp),
+                "def compress(payload: dict) -> dict:\n    return {'bad': True}\n",
+            )
             writer = TraceWriter(tmp)
             items = [{"role": "user", "content": "Question: keep this. " + ("noise " * 500)}]
             data = SimpleNamespace(instructions="system", input=items)
             filter_fn = build_call_model_input_filter(
-                mode="generated",
+                mode="direct",
                 token_budget=100,
                 trace_writer=writer,
-                generated_path=str(compressor),
+                compressor_root=str(root),
             )
             result = asyncio.run(filter_fn(data))
             output = result["input"] if isinstance(result, dict) else result.input
@@ -139,122 +139,43 @@ def compress(payload: dict) -> dict:
             self.assertEqual(history["compressed_input_items"], items)
             self.assertTrue(history["fallback_used"])
 
-    def test_skill_loader_loads_all_package_files(self) -> None:
+    def test_direct_filter_falls_back_on_timeout(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "demo-skill"
-            root.mkdir()
-            (root / "SKILL.md").write_text(
-                '---\nname: demo-skill\ndescription: "Load when testing skill validation."\n---\n\n# Demo\n'
-            )
-            (root / "README.md").write_text("free-form notes")
-            package = load_skill_package(root)
-            loaded = {file.path: file.text for file in package.files}
-            self.assertEqual(loaded["README.md"], "free-form notes")
+            root = self._write_direct_compressor(
+                Path(tmp),
+                """
+import time
 
-    def test_generator_skill_validation_accepts_small_scriptless_package(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = self._write_generator_skill(Path(tmp))
-            result = subprocess.run(
-                [sys.executable, "scripts/validate_skill.py", "--kind", "generator", str(root)],
-                cwd=REPO_ROOT,
-                text=True,
-                capture_output=True,
-                check=False,
+def compress(payload: dict) -> dict:
+    time.sleep(0.2)
+    return {"compressed_input_items": []}
+""",
             )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn('"kind": "generator"', result.stdout)
-
-    def test_generator_skill_validation_allows_extra_package_files(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = self._write_generator_skill(Path(tmp))
-            scripts_dir = root / "scripts"
-            scripts_dir.mkdir()
-            (scripts_dir / "helper.py").write_text("# notes loaded as package text\n")
-            result = subprocess.run(
-                [sys.executable, "scripts/validate_skill.py", "--kind", "generator", str(root)],
-                cwd=REPO_ROOT,
-                text=True,
-                capture_output=True,
-                check=False,
+            writer = TraceWriter(tmp)
+            items = [{"role": "user", "content": "Question: keep this. " + ("noise " * 500)}]
+            data = SimpleNamespace(instructions="system", input=items)
+            filter_fn = build_call_model_input_filter(
+                mode="direct",
+                token_budget=100,
+                trace_writer=writer,
+                compressor_root=str(root),
+                compressor_timeout_sec=0.01,
             )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            result = asyncio.run(filter_fn(data))
+            output = result["input"] if isinstance(result, dict) else result.input
+            self.assertEqual(output, items)
+            ledger = (Path(tmp) / "token_ledger.json").read_text()
+            self.assertIn('"fallback_calls": 1', ledger)
 
-    def test_build_compressor_accepts_generator_skill_root(self) -> None:
+    def test_direct_validation_accepts_only_new_minimal_schema(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            root = self._write_generator_skill(tmp_path)
-            base_dir = tmp_path / "generated"
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "scripts/build_compressor.py",
-                    "--benchmark",
-                    "demo",
-                    "--generator-skill-root",
-                    str(root),
-                    "--base-dir",
-                    str(base_dir),
-                    "--template-only",
-                ],
-                cwd=REPO_ROOT,
-                text=True,
-                capture_output=True,
-                check=False,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            payload = json.loads(result.stdout[result.stdout.find("{") :])
-            self.assertEqual(payload["skill_kind"], "generator")
-            self.assertTrue((base_dir / "demo" / "latest" / "compressor.py").exists())
-
-    def test_template_only_builds_identity_compressor(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            root = self._write_generator_skill(tmp_path)
-            base_dir = tmp_path / "generated"
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "scripts/build_compressor.py",
-                    "--benchmark",
-                    "demo",
-                    "--generator-skill-root",
-                    str(root),
-                    "--base-dir",
-                    str(base_dir),
-                    "--template-only",
-                ],
-                cwd=REPO_ROOT,
-                text=True,
-                capture_output=True,
-                check=False,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            payload = {
-                "instructions": "Keep all context for a baseline run.",
-                "input_items": [
-                    {"role": "user", "content": "first " + ("alpha " * 300)},
-                    {"role": "assistant", "content": "middle " + ("beta " * 300)},
-                    {"role": "user", "content": "last " + ("gamma " * 300)},
-                ],
-                "token_budget": 10,
-                "model": "gpt-5",
-                "benchmark": "demo",
-                "generator_skill_root": str(root),
-                "call_index": 1,
-            }
-            compressor = base_dir / "demo" / "latest" / "compressor.py"
-            compressed, _ = call_generated_compressor(compressor, payload)
-            self.assertEqual(compressed["compressed_input_items"], payload["input_items"])
-
-    def test_generated_validation_accepts_only_new_minimal_schema(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            compressor = Path(tmp) / "compressor.py"
-            compressor.write_text(
+            root = self._write_direct_compressor(
+                Path(tmp),
                 """
 def compress(payload: dict) -> dict:
     items = list(payload["input_items"])
     return {"compressed_input_items": items}
-"""
+""",
             )
             payload = {
                 "instructions": "Use the simplest valid compressor.",
@@ -262,16 +183,45 @@ def compress(payload: dict) -> dict:
                 "token_budget": 10,
                 "model": "gpt-5",
                 "benchmark": "demo",
-                "generator_skill_root": "",
+                "compressor_root": str(root),
                 "call_index": 1,
             }
-            compressed, _ = call_generated_compressor(compressor, payload)
+            compressed, _ = call_direct_compressor(root, payload)
             self.assertEqual(compressed["compressed_input_items"], payload["input_items"])
 
-    def test_generated_validation_rejects_legacy_schema_fields(self) -> None:
+    def test_direct_validation_allows_local_helper_import(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            compressor = Path(tmp) / "compressor.py"
-            compressor.write_text(
+            root = self._write_direct_compressor(
+                Path(tmp),
+                """
+from helper_rules import keep_first
+
+def compress(payload: dict) -> dict:
+    return {"compressed_input_items": keep_first(payload["input_items"])}
+""",
+            )
+            (root / "helper_rules.py").write_text(
+                """
+def keep_first(items):
+    return list(items)[:1]
+"""
+            )
+            payload = {
+                "instructions": "Use a local helper.",
+                "input_items": [{"role": "user", "content": "first"}, {"role": "assistant", "content": "second"}],
+                "token_budget": 10,
+                "model": "gpt-5",
+                "benchmark": "demo",
+                "compressor_root": str(root),
+                "call_index": 1,
+            }
+            compressed, _ = call_direct_compressor(root, payload)
+            self.assertEqual(compressed["compressed_input_items"], [payload["input_items"][0]])
+
+    def test_direct_validation_rejects_legacy_schema_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._write_direct_compressor(
+                Path(tmp),
                 """
 def compress(payload: dict) -> dict:
     return {
@@ -282,7 +232,7 @@ def compress(payload: dict) -> dict:
         "rationale": "legacy metadata",
         "risk_level": "low",
     }
-"""
+""",
             )
             payload = {
                 "instructions": "Use the strict new compressor schema.",
@@ -290,54 +240,58 @@ def compress(payload: dict) -> dict:
                 "token_budget": 10,
                 "model": "gpt-5",
                 "benchmark": "demo",
-                "generator_skill_root": "",
+                "compressor_root": str(root),
                 "call_index": 1,
             }
-            with self.assertRaisesRegex(GeneratedCompressorError, "unexpected keys"):
-                call_generated_compressor(compressor, payload)
+            with self.assertRaisesRegex(DirectCompressorError, "unexpected keys"):
+                call_direct_compressor(root, payload)
 
-    def test_generated_validation_rejects_empty_compressed_items_for_nonempty_input(self) -> None:
+    def test_direct_validation_rejects_empty_compressed_items_for_nonempty_input(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            compressor = Path(tmp) / "compressor.py"
-            compressor.write_text("def compress(payload: dict) -> dict:\n    return {'compressed_input_items': []}\n")
+            root = self._write_direct_compressor(
+                Path(tmp),
+                "def compress(payload: dict) -> dict:\n    return {'compressed_input_items': []}\n",
+            )
             payload = {
                 "instructions": "Use the strict new compressor schema.",
                 "input_items": [{"role": "user", "content": "Question: keep this."}],
                 "token_budget": 10,
                 "model": "gpt-5",
                 "benchmark": "demo",
-                "generator_skill_root": "",
+                "compressor_root": str(root),
                 "call_index": 1,
             }
-            with self.assertRaisesRegex(GeneratedCompressorError, "non-empty"):
-                call_generated_compressor(compressor, payload)
+            with self.assertRaisesRegex(DirectCompressorError, "non-empty"):
+                call_direct_compressor(root, payload)
 
-    def test_generated_validation_allows_empty_output_for_empty_input(self) -> None:
+    def test_direct_validation_allows_empty_output_for_empty_input(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            compressor = Path(tmp) / "compressor.py"
-            compressor.write_text("def compress(payload: dict) -> dict:\n    return {'compressed_input_items': []}\n")
+            root = self._write_direct_compressor(
+                Path(tmp),
+                "def compress(payload: dict) -> dict:\n    return {'compressed_input_items': []}\n",
+            )
             payload = {
                 "instructions": "Use the strict new compressor schema.",
                 "input_items": [],
                 "token_budget": 10,
                 "model": "gpt-5",
                 "benchmark": "demo",
-                "generator_skill_root": "",
+                "compressor_root": str(root),
                 "call_index": 1,
             }
-            compressed, _ = call_generated_compressor(compressor, payload)
+            compressed, _ = call_direct_compressor(root, payload)
             self.assertEqual(compressed["compressed_input_items"], [])
 
-    def test_generated_validation_allows_strategy_to_drop_current_context(self) -> None:
+    def test_direct_validation_allows_strategy_to_drop_current_context(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            compressor = Path(tmp) / "compressor.py"
-            compressor.write_text(
+            root = self._write_direct_compressor(
+                Path(tmp),
                 """
 def compress(payload: dict) -> dict:
     items = list(payload["input_items"])
     kept = [items[-1]]
     return {"compressed_input_items": kept}
-"""
+""",
             )
             content = (
                 "Answer the HotpotQA question.\n\n"
@@ -354,45 +308,62 @@ def compress(payload: dict) -> dict:
                 "token_budget": 10,
                 "model": "gpt-5",
                 "benchmark": "demo",
-                "generator_skill_root": "",
+                "compressor_root": str(root),
                 "call_index": 1,
             }
-            compressed, _ = call_generated_compressor(compressor, payload)
+            compressed, _ = call_direct_compressor(root, payload)
             self.assertEqual(compressed["compressed_input_items"], [payload["input_items"][-1]])
 
-    def test_builder_tool_sandbox_limits_reads_and_writes(self) -> None:
+    def test_direct_validation_rejects_forbidden_import_in_helper(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            root = self._write_generator_skill(tmp_path)
-            (root / "references").mkdir()
-            (root / "references" / "domain.md").write_text("domain notes")
-            (root / "scripts").mkdir()
-            (root / "scripts" / "helper.py").write_text("print('helper')\n")
-            workspace = tmp_path / "builder-workspace"
-            sandbox = BuilderToolSandbox(skill_root=root, workspace=workspace)
+            root = self._write_direct_compressor(
+                Path(tmp),
+                """
+import helper_rules
 
-            self.assertIn("references/domain.md", sandbox.list_files())
-            self.assertEqual(sandbox.read_file("references/domain.md"), "domain notes")
-            sandbox.write_file(
-                "compressor.py",
-                "def compress(payload):\n    return {'compressed_input_items': list(payload.get('input_items') or [])}\n",
+def compress(payload: dict) -> dict:
+    return helper_rules.keep(payload["input_items"])
+""",
             )
-            self.assertTrue((workspace / "compressor.py").exists())
-            self.assertIn('"status": "ok"', sandbox.run_validation())
-            with self.assertRaises(PermissionError):
-                sandbox.read_file("../secret.txt")
-            with self.assertRaises(PermissionError):
-                sandbox.write_file("../escape.py", "bad")
+            (root / "helper_rules.py").write_text("import os\n\ndef keep(items):\n    return list(items)\n")
+            payload = {
+                "instructions": "Reject unsafe helper.",
+                "input_items": [{"role": "user", "content": "Question: keep this."}],
+                "token_budget": 10,
+                "model": "gpt-5",
+                "benchmark": "demo",
+                "compressor_root": str(root),
+                "call_index": 1,
+            }
+            with self.assertRaisesRegex(DirectCompressorError, "Forbidden import"):
+                call_direct_compressor(root, payload)
 
-    def test_builder_prompt_is_format_focused(self) -> None:
+    def test_direct_validation_rejects_forbidden_attribute_names(self) -> None:
         for attr in sorted(FORBIDDEN_ATTRS):
-            self.assertIn(attr, BUILDER_PROMPT)
-        self.assertIn("only source of algorithmic guidance", BUILDER_PROMPT)
-        self.assertIn("identity compressor", BUILDER_PROMPT)
-        self.assertIn("input_items", BUILDER_PROMPT)
-        self.assertIn("call_index", BUILDER_PROMPT)
-        self.assertNotIn("first 160", BUILDER_PROMPT)
-        self.assertNotIn("intra-item", BUILDER_PROMPT)
+            with self.subTest(attr=attr), tempfile.TemporaryDirectory() as tmp:
+                root = self._write_direct_compressor(
+                    Path(tmp),
+                    f"""
+class Bad:
+    def {attr}(self):
+        return None
+
+def compress(payload: dict) -> dict:
+    Bad().{attr}()
+    return {{"compressed_input_items": list(payload["input_items"])}}
+""",
+                )
+                payload = {
+                    "instructions": "Reject unsafe attr.",
+                    "input_items": [{"role": "user", "content": "Question: keep this."}],
+                    "token_budget": 10,
+                    "model": "gpt-5",
+                    "benchmark": "demo",
+                    "compressor_root": str(root),
+                    "call_index": 1,
+                }
+                with self.assertRaisesRegex(DirectCompressorError, "Forbidden attribute"):
+                    call_direct_compressor(root, payload)
 
     def test_data_download_selects_smoke_then_configurable_dev_without_train(self) -> None:
         samples = [{"id": str(i)} for i in range(30)]
@@ -524,29 +495,53 @@ def compress(payload: dict) -> dict:
         cmd = call.call_args.args[0]
         self.assertEqual(cmd[cmd.index("-n") + 1], "20")
 
+    def test_run_benchmark_direct_mode_sets_compressor_env(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            old_cwd = os.getcwd()
+            try:
+                os.chdir(tmp)
+                root = Path(tmp) / "benchmarks" / "demo" / "compressors" / "demo-compressor"
+                root.mkdir(parents=True)
+                (root / "compressor.py").write_text(
+                    "def compress(payload):\n    return {'compressed_input_items': list(payload.get('input_items') or [])}\n"
+                )
+                argv = [
+                    "run_benchmark.py",
+                    "--tasks",
+                    "tasks/dev",
+                    "--mode",
+                    "direct",
+                    "--benchmark",
+                    "demo",
+                    "--job-name",
+                    "demo",
+                ]
+                with mock.patch.object(sys, "argv", argv), mock.patch.object(run_benchmark.subprocess, "call", return_value=0) as call:
+                    self.assertEqual(run_benchmark.main(), 0)
+            finally:
+                os.chdir(old_cwd)
+
+        env = call.call_args.kwargs["env"]
+        self.assertEqual(env["COMPRESSOR_MODE"], "direct")
+        self.assertEqual(env["COMPRESSOR_BENCHMARK"], "demo")
+        self.assertEqual(env["COMPRESSOR_ROOT"], "benchmarks/demo/compressors/demo-compressor")
+        self.assertNotIn("COMPRESSOR_GENERATOR_SKILL_ROOT", env)
+        self.assertNotIn("COMPRESSOR_GENERATED_PATH", env)
+
+    def test_experiment_workspace_script_copies_only_direct_compressor_scripts(self) -> None:
+        text = (REPO_ROOT / "create_compression_skill_exp.sh").read_text()
+        self.assertIn("validate_compressor.py", text)
+        self.assertIn("compare_results.py", text)
+        self.assertIn("run_benchmark.py", text)
+        self.assertNotIn("build_compressor.py", text)
+        self.assertNotIn("validate_skill.py", text)
+        self.assertNotIn("validate_generated_compressor.py", text)
+
     @staticmethod
-    def _write_generator_skill(base: Path) -> Path:
-        root = base / "demo-compressor-generator"
-        (root / "assets").mkdir(parents=True)
-        (root / "SKILL.md").write_text(
-            '---\n'
-            'name: demo-compressor-generator\n'
-            'description: "Load when generating a benchmark context compressor for tests."\n'
-            '---\n\n'
-            '# Demo Generator\n\n'
-            'Generate a valid compressor. Identity compression is acceptable as a seed.\n'
-        )
-        (root / "assets" / "output_schema.json").write_text(
-            json.dumps(
-                {
-                    "type": "object",
-                    "required": [
-                        "compressed_input_items",
-                    ],
-                }
-            )
-        )
-        (root / "notes.md").write_text("Extra package files are loaded as builder context.\n")
+    def _write_direct_compressor(base: Path, source: str) -> Path:
+        root = base / "demo-compressor"
+        root.mkdir(parents=True)
+        (root / "compressor.py").write_text(source)
         return root
 
 

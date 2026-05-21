@@ -1,15 +1,12 @@
-"""Generated compressor runtime for benchmark-specific skill evolution."""
+"""Direct compressor runtime for benchmark-specific compressor evolution."""
 
-from .contracts import CompressionDecision, SkillPackage
-from .generated_compressor import GeneratedCompressorError, validate_generated_source
+from .contracts import CompressionDecision
+from .direct_compressor import DirectCompressorError, validate_compressor_package
 from .runtime_filter import build_call_model_input_filter
-from .skill_loader import load_skill_package
 
 __all__ = [
     "CompressionDecision",
-    "GeneratedCompressorError",
-    "SkillPackage",
+    "DirectCompressorError",
     "build_call_model_input_filter",
-    "load_skill_package",
-    "validate_generated_source",
+    "validate_compressor_package",
 ]

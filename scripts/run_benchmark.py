@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import shutil
 import subprocess
@@ -13,57 +12,26 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run Harbor benchmark for a split.")
     parser.add_argument("--tasks", default="tasks", help="Harbor tasks root")
     parser.add_argument("--job-name", default="latest")
-    parser.add_argument("--concurrency", "-n", default="36")
+    parser.add_argument("--concurrency", "-n", default="20")
     parser.add_argument("--limit", "-l", default=None)
-    parser.add_argument("--mode", choices=["identity", "generated"], default="generated")
-    parser.add_argument("--generator-skill-root", default=None)
+    parser.add_argument("--mode", choices=["identity", "direct"], default="direct")
     parser.add_argument("--benchmark", default=None)
-    parser.add_argument("--generated-path", default=None)
-    parser.add_argument("--skip-build-compressor", action="store_true")
-    parser.add_argument("--template-compressor", action="store_true", help="Use the zero-cost identity template instead of calling the builder model.")
+    parser.add_argument("--compressor-root", default=None)
     args = parser.parse_args()
 
     env = os.environ.copy()
     env.setdefault("DOCKER_BUILDKIT", "0")
     uv_bin = os.environ.get("UV_BIN") or shutil.which("uv") or "/Users/denerate/.local/bin/uv"
-    generator_skill_root = args.generator_skill_root
     env["COMPRESSOR_MODE"] = args.mode
-    if generator_skill_root:
-        env["COMPRESSOR_GENERATOR_SKILL_ROOT"] = generator_skill_root
     if args.benchmark:
         env["COMPRESSOR_BENCHMARK"] = args.benchmark
-    if args.mode == "generated":
-        if args.template_compressor:
-            env["COMPRESSOR_ALLOW_IDENTITY"] = "1"
-        if not generator_skill_root or not args.benchmark:
-            raise SystemExit("--mode generated requires --generator-skill-root and --benchmark")
-        generated_path = args.generated_path
-        if not generated_path and not args.skip_build_compressor:
-            build_cmd = [
-                uv_bin,
-                "run",
-                "python",
-                "scripts/build_compressor.py",
-                "--benchmark",
-                args.benchmark,
-                "--generator-skill-root",
-                generator_skill_root,
-            ]
-            if args.template_compressor:
-                build_cmd.append("--template-only")
-            build_result = subprocess.run(build_cmd, env=env, text=True, capture_output=True, check=False)
-            if build_result.returncode != 0:
-                Path("run.log").write_text(build_result.stdout + build_result.stderr)
-                return build_result.returncode
-            try:
-                payload = build_result.stdout[build_result.stdout.find("{") :]
-                data = json.loads(payload)
-                generated_path = data["latest"]
-            except Exception:
-                generated_path = f".generated/compressors/{args.benchmark}/latest/compressor.py"
-        if not generated_path:
-            generated_path = f".generated/compressors/{args.benchmark}/latest/compressor.py"
-        env["COMPRESSOR_GENERATED_PATH"] = generated_path
+    if args.mode == "direct":
+        if not args.benchmark and not args.compressor_root:
+            raise SystemExit("--mode direct requires --benchmark or --compressor-root")
+        compressor_root = args.compressor_root
+        if not compressor_root:
+            compressor_root = f"benchmarks/{args.benchmark}/compressors/{args.benchmark}-compressor"
+        env["COMPRESSOR_ROOT"] = str(Path(compressor_root))
 
     cmd = [
         uv_bin,

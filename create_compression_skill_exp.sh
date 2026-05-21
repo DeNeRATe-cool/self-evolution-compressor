@@ -176,11 +176,9 @@ copy_dir "${SRC}/context_compression/" "${DST}/context_compression/"
 
 mkdir -p "${DST}/scripts"
 for script_name in \
-  build_compressor.py \
   compare_results.py \
   run_benchmark.py \
-  validate_generated_compressor.py \
-  validate_skill.py; do
+  validate_compressor.py; do
   if [[ -f "${SRC}/scripts/${script_name}" ]]; then
     cp -p "${SRC}/scripts/${script_name}" "${DST}/scripts/${script_name}"
   else
