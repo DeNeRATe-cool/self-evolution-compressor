@@ -47,7 +47,6 @@ def _direct_fallback_decision(
         compressed_tokens=original_tokens,
         kept_item_ids=[_item_id(i, item) for i, item in enumerate(input_items)],
         fallback_used=True,
-        risk_level="medium",
         rationale=rationale,
     )
 
@@ -100,7 +99,6 @@ def _compress_direct_input(
         compressed_tokens=compressed_tokens,
         compressor_runtime_ms=runtime_ms,
         kept_item_ids=[_item_id(i, item) for i, item in enumerate(compressed_items)],
-        risk_level="low",
         rationale="Direct compressor applied.",
     )
     return compressed_items, decision

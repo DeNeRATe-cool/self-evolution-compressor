@@ -17,10 +17,11 @@ from context_compression.direct_compressor import (
     DirectCompressorError,
     call_direct_compressor,
 )
+from context_compression.contracts import CompressionDecision
 from context_compression.runtime_filter import build_call_model_input_filter
 from context_compression.trace import TraceWriter
 from data_download import prepare_hotpotqa, prepare_spreadsheetbench
-from scripts import run_benchmark
+from scripts import compare_results, run_benchmark
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -217,6 +218,21 @@ def keep_first(items):
             }
             compressed, _ = call_direct_compressor(root, payload)
             self.assertEqual(compressed["compressed_input_items"], [payload["input_items"][0]])
+
+    def test_compression_decision_has_only_current_direct_fields(self) -> None:
+        self.assertEqual(
+            set(CompressionDecision.model_fields),
+            {
+                "call_index",
+                "mode",
+                "original_tokens",
+                "compressed_tokens",
+                "compressor_runtime_ms",
+                "kept_item_ids",
+                "fallback_used",
+                "rationale",
+            },
+        )
 
     def test_direct_validation_rejects_legacy_schema_fields(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -528,6 +544,49 @@ def compress(payload: dict) -> dict:
         self.assertNotIn("COMPRESSOR_GENERATOR_SKILL_ROOT", env)
         self.assertNotIn("COMPRESSOR_GENERATED_PATH", env)
 
+    def test_compare_results_uses_success_and_task_input_tokens_without_compressor_tokens(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            candidate_task = root / "candidate" / "task__1"
+            best_task = root / "best" / "task__1"
+            (candidate_task / "verifier").mkdir(parents=True)
+            (candidate_task / "agent").mkdir()
+            (best_task / "verifier").mkdir(parents=True)
+            (best_task / "agent").mkdir()
+            (candidate_task / "verifier" / "reward.txt").write_text("1.0")
+            (best_task / "verifier" / "reward.txt").write_text("1.0")
+            (candidate_task / "agent" / "token_ledger.json").write_text(
+                json.dumps(
+                    {
+                        "calls": 1,
+                        "original_input_tokens": 1000,
+                        "task_input_tokens": 800,
+                        "fallback_calls": 0,
+                        "compressor_tokens": 999,
+                    }
+                )
+            )
+            (best_task / "agent" / "token_ledger.json").write_text(
+                json.dumps(
+                    {
+                        "calls": 1,
+                        "original_input_tokens": 1000,
+                        "task_input_tokens": 1000,
+                        "fallback_calls": 0,
+                        "compressor_tokens": 999,
+                    }
+                )
+            )
+
+            candidate = compare_results.summarize_job(root / "candidate")
+            best = compare_results.summarize_job(root / "best")
+
+        self.assertNotIn("compressor_tokens", candidate)
+        self.assertEqual(candidate["status"] if "status" in candidate else compare_results.decide(candidate, best), "keep")
+        self.assertEqual(candidate["task_input_tokens"], 800)
+        self.assertEqual(candidate["original_input_tokens"], 1000)
+        self.assertEqual(candidate["saved_input_tokens"], 200)
+
     def test_experiment_workspace_script_copies_only_direct_compressor_scripts(self) -> None:
         text = (REPO_ROOT / "create_compression_skill_exp.sh").read_text()
         self.assertIn("validate_compressor.py", text)
@@ -536,6 +595,19 @@ def compress(payload: dict) -> dict:
         self.assertNotIn("build_compressor.py", text)
         self.assertNotIn("validate_skill.py", text)
         self.assertNotIn("validate_generated_compressor.py", text)
+        self.assertIn(
+            "commit\tbenchmark\tsplit\tmode\tmechanism_family\tscore\tpassed\ttask_input_tokens\tfallback_rate\tstatus\tdescription",
+            text,
+        )
+        self.assertNotIn("task_input_tokens\tcompressor_tokens\tfallback_rate", text)
+
+    def test_program_results_log_schema_omits_compressor_tokens(self) -> None:
+        text = (REPO_ROOT / "program.md").read_text()
+        self.assertIn(
+            "commit\tbenchmark\tsplit\tmode\tmechanism_family\tscore\tpassed\ttask_input_tokens\tfallback_rate\tstatus\tdescription",
+            text,
+        )
+        self.assertNotIn("task_input_tokens\tcompressor_tokens\tfallback_rate", text)
 
     @staticmethod
     def _write_direct_compressor(base: Path, source: str) -> Path:

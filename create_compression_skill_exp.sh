@@ -234,7 +234,7 @@ else
 fi
 
 cat >"${DST}/results.tsv" <<'EOF'
-commit	benchmark	split	mode	mechanism_family	score	passed	task_input_tokens	compressor_tokens	fallback_rate	status	description
+commit	benchmark	split	mode	mechanism_family	score	passed	task_input_tokens	fallback_rate	status	description
 EOF
 
 git -C "${DST}" add -A

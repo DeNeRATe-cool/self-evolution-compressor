@@ -118,7 +118,7 @@ On keep, commit only the active compressor package directory. On discard, revert
 Log every experiment to `results.tsv` as an append-only tab-separated ledger which you can read too:
 
 ```text
-commit	benchmark	split	mode	mechanism_family	score	passed	task_input_tokens	compressor_tokens	fallback_rate	status	description
+commit	benchmark	split	mode	mechanism_family	score	passed	task_input_tokens	fallback_rate	status	description
 ```
 
 Use `mechanism_family` for the broad direction under test, such as `semantic-selection`, `statistical-ranking`, `hard-algorithmic-pruning`, `conversation-state-modeling`, or `adaptive-policy-learning`. Use `description` for the concrete hypothesis and the disconfirming signal if the run failed. Do not log private secrets or full task data.

@@ -26,7 +26,6 @@ def summarize_job(job_dir: Path) -> dict:
     total = len(rewards)
     task_input = sum(int(x.get("task_input_tokens", 0)) for x in ledgers)
     original_input = sum(int(x.get("original_input_tokens", 0)) for x in ledgers)
-    compressor_tokens = sum(int(x.get("compressor_tokens", 0)) for x in ledgers)
     fallback_calls = sum(int(x.get("fallback_calls", 0)) for x in ledgers)
     calls = sum(int(x.get("calls", 0)) for x in ledgers)
     return {
@@ -35,7 +34,6 @@ def summarize_job(job_dir: Path) -> dict:
         "task_input_tokens": task_input,
         "original_input_tokens": original_input,
         "saved_input_tokens": original_input - task_input,
-        "compressor_tokens": compressor_tokens,
         "fallback_rate": 0.0 if calls == 0 else fallback_calls / calls,
     }
 
@@ -69,4 +67,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
