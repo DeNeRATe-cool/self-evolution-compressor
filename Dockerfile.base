@@ -6,7 +6,12 @@ COPY agent.py ./
 COPY context_compression/ ./context_compression/
 COPY pyproject.toml ./
 
-RUN python -m pip install --no-cache-dir .
+ARG PIP_INDEX_URL=""
+ARG PIP_DEFAULT_TIMEOUT=120
+ARG PIP_RETRIES=10
+RUN export PIP_DEFAULT_TIMEOUT PIP_RETRIES; \
+    if [ -n "${PIP_INDEX_URL}" ]; then export PIP_INDEX_URL; else unset PIP_INDEX_URL; fi; \
+    python -m pip install --no-cache-dir .
 
 RUN ln -sf $(which python3) /usr/local/bin/python
 RUN mkdir -p /logs /app/output

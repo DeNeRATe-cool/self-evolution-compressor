@@ -8,6 +8,24 @@ import subprocess
 from pathlib import Path
 
 
+def _resolve_uv_bin() -> str:
+    env_uv = os.environ.get("UV_BIN")
+    if env_uv:
+        return env_uv
+    path_uv = shutil.which("uv")
+    if path_uv:
+        return path_uv
+
+    home = Path.home()
+    for candidate in (
+        home / ".local" / "uv-bootstrap" / "bin" / "uv",
+        home / ".local" / "bin" / "uv",
+    ):
+        if candidate.exists():
+            return str(candidate)
+    return "uv"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run Harbor benchmark for a split.")
     parser.add_argument("--tasks", default="tasks", help="Harbor tasks root")
@@ -21,7 +39,7 @@ def main() -> int:
 
     env = os.environ.copy()
     env.setdefault("DOCKER_BUILDKIT", "0")
-    uv_bin = os.environ.get("UV_BIN") or shutil.which("uv") or "/Users/denerate/.local/bin/uv"
+    uv_bin = _resolve_uv_bin()
     env["COMPRESSOR_MODE"] = args.mode
     if args.benchmark:
         env["COMPRESSOR_BENCHMARK"] = args.benchmark

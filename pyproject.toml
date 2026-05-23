@@ -5,8 +5,8 @@ description = "Benchmark-specific compressor package evolution for context compr
 requires-python = ">=3.12"
 dependencies = [
     "datasets",
-    "harbor",
-    "openai-agents",
+    "harbor==0.6.6",
+    "openai-agents==0.17.2",
     "openpyxl",
     "pandas",
     "pydantic",

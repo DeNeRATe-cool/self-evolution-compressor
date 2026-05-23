@@ -566,6 +566,9 @@ def compress(payload: dict) -> dict:
             self.assertIn('destination = "1_demo-1_output.xlsx"', task_toml)
             self.assertIn('source = "/task/files/2_demo-1_output.xlsx"', task_toml)
             self.assertIn('destination = "2_demo-1_output.xlsx"', task_toml)
+            dockerfile = (task_dir / "environment" / "Dockerfile").read_text()
+            self.assertIn("mirrors.tuna.tsinghua.edu.cn/debian", dockerfile)
+            self.assertIn("libreoffice-calc", dockerfile)
 
     def test_spreadsheet_local_source_copy_adds_output_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -574,6 +577,10 @@ def compress(payload: dict) -> dict:
             (source / "environment").mkdir(parents=True)
             (source / "tests").mkdir()
             (source / "task.toml").write_text('[metadata]\nname = "demo"\n')
+            (source / "environment" / "Dockerfile").write_text(
+                "FROM autoagent-base\n\n"
+                "RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-calc && rm -rf /var/lib/apt/lists/*\n"
+            )
             (source / "instruction.md").write_text(
                 "You must save your output to:\n"
                 "- /task/files/1_demo_output.xlsx\n"
@@ -588,6 +595,9 @@ def compress(payload: dict) -> dict:
             self.assertIn('destination = "1_demo_output.xlsx"', task_toml)
             self.assertIn('source = "/task/files/2_demo_output.xlsx"', task_toml)
             self.assertIn('destination = "2_demo_output.xlsx"', task_toml)
+            dockerfile = (output / "demo" / "environment" / "Dockerfile").read_text()
+            self.assertIn("FROM compression-skill-base", dockerfile)
+            self.assertIn("mirrors.tuna.tsinghua.edu.cn/debian", dockerfile)
 
     def test_run_benchmark_defaults_to_twenty_concurrent_tasks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -602,6 +612,17 @@ def compress(payload: dict) -> dict:
 
         cmd = call.call_args.args[0]
         self.assertEqual(cmd[cmd.index("-n") + 1], "20")
+
+    def test_run_benchmark_finds_uv_bootstrap_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            uv = home / ".local" / "uv-bootstrap" / "bin" / "uv"
+            uv.parent.mkdir(parents=True)
+            uv.write_text("#!/bin/sh\n")
+            with mock.patch.dict(os.environ, {"HOME": str(home)}, clear=True), mock.patch.object(
+                run_benchmark.shutil, "which", return_value=None
+            ):
+                self.assertEqual(run_benchmark._resolve_uv_bin(), str(uv))
 
     def test_run_benchmark_direct_mode_sets_compressor_env(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -692,6 +713,148 @@ def compress(payload: dict) -> dict:
             text,
         )
         self.assertNotIn("task_input_tokens\tcompressor_tokens\tfallback_rate", text)
+
+    def test_experiment_workspace_script_supports_server_path_overrides(self) -> None:
+        text = (REPO_ROOT / "create_compression_skill_exp.sh").read_text()
+        self.assertIn('SRC="${COMPRESSOR_SRC:-${AGENT_LAB}/compression-skill}"', text)
+        self.assertIn('EXP_ROOT="${COMPRESSOR_EXP_ROOT:-${AGENT_LAB}/compression-evolve-lab}"', text)
+        self.assertIn('DST="${EXP_ROOT}/compression-skill-exp-${BENCHMARK}-${EXP_ID}"', text)
+
+    def test_experiment_workspace_script_persists_package_index_for_codex_env(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fake_bin = tmp_path / "bin"
+            fake_bin.mkdir()
+            codex_init = fake_bin / "codex-lab-init"
+            codex_init.write_text(
+                """#!/usr/bin/env bash
+set -euo pipefail
+dst="$1"
+model="$2"
+api_base="$3"
+mkdir -p "${dst}/.codex-isolated"
+git -C "${dst}" init -q
+cat >"${dst}/.codex-isolated/.env" <<EOF
+export OPENAI_BASE_URL='${api_base}'
+export CODEX_MODEL='${model}'
+export REAL_HOME_FOR_CODEX='${HOME}'
+EOF
+cat >/dev/null
+"""
+            )
+            codex_init.chmod(0o755)
+
+            src = tmp_path / "source"
+            git_dir = src / ".git"
+            git_dir.mkdir(parents=True)
+            for directory in [
+                src / "benchmarks" / "demo",
+                src / "context_compression",
+                src / "scripts",
+                src / "tasks" / "smoke" / "one",
+            ]:
+                directory.mkdir(parents=True)
+            (src / "benchmarks" / "demo" / "__init__.py").write_text("")
+            (src / "context_compression" / "__init__.py").write_text("")
+            (src / "tasks" / "smoke" / "one" / "task.toml").write_text("id = 'one'\n")
+            for script_name in ["compare_results.py", "run_benchmark.py", "validate_compressor.py"]:
+                (src / "scripts" / script_name).write_text("")
+            for file_name in ["agent.py", "Dockerfile.base", "program.md", "pyproject.toml", "uv.lock"]:
+                (src / file_name).write_text("")
+            (src / "uv.lock").write_text(
+                'source = { registry = "https://pypi.org/simple" }\n'
+                'sdist = { url = "https://files.pythonhosted.org/packages/demo.tar.gz" }\n'
+            )
+
+            env = os.environ.copy()
+            env.update(
+                {
+                    "PATH": f"{fake_bin}{os.pathsep}{env['PATH']}",
+                    "CODEX_API_KEY": "test-key",
+                    "COMPRESSOR_SRC": str(src),
+                    "COMPRESSOR_EXP_ROOT": str(tmp_path / "experiments"),
+                    "PYPI_INDEX_URL": "https://pypi.example/simple",
+                    "PIP_DEFAULT_TIMEOUT": "321",
+                    "PIP_RETRIES": "7",
+                    "UV_HTTP_TIMEOUT": "654",
+                    "PYPI_FILE_HOST": "https://packages.example",
+                }
+            )
+
+            result = subprocess.run(
+                ["bash", str(REPO_ROOT / "create_compression_skill_exp.sh"), "9", "--benchmark", "demo"],
+                text=True,
+                capture_output=True,
+                check=False,
+                env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            isolated_env = (
+                tmp_path
+                / "experiments"
+                / "compression-skill-exp-demo-9"
+                / ".codex-isolated"
+                / ".env"
+            ).read_text()
+            self.assertIn("export PYPI_INDEX_URL='https://pypi.example/simple'", isolated_env)
+            self.assertIn("export PIP_INDEX_URL='https://pypi.example/simple'", isolated_env)
+            self.assertIn("export UV_DEFAULT_INDEX='https://pypi.example/simple'", isolated_env)
+            self.assertIn("export PIP_DEFAULT_TIMEOUT='321'", isolated_env)
+            self.assertIn("export PIP_RETRIES='7'", isolated_env)
+            self.assertIn("export UV_HTTP_TIMEOUT='654'", isolated_env)
+            self.assertIn("export PYPI_FILE_HOST='https://packages.example'", isolated_env)
+            self.assertIn('REAL_HOME_FOR_CODEX/.local/uv-bootstrap/bin', isolated_env)
+
+            copied_lock = (
+                tmp_path / "experiments" / "compression-skill-exp-demo-9" / "uv.lock"
+            ).read_text()
+            self.assertIn('source = { registry = "https://pypi.example/simple" }', copied_lock)
+            self.assertIn("https://packages.example/packages/demo.tar.gz", copied_lock)
+            self.assertNotIn("https://pypi.org/simple", copied_lock)
+            self.assertNotIn("https://files.pythonhosted.org", copied_lock)
+
+    def test_server_sync_script_documents_safe_server_flow(self) -> None:
+        script_path = REPO_ROOT / "sync_server_experiment.sh"
+        text = script_path.read_text()
+        self.assertIn("sync_server_experiment.sh [exp_id] [options]", text)
+        self.assertIn('SSH_HOST="AgentLabAliCloud"', text)
+        self.assertIn('REMOTE_ROOT="~/yjyx"', text)
+        self.assertIn('PROJECT_NAME="compressor"', text)
+        self.assertIn('REPO_ROOT="$(cd -- "${SCRIPT_DIR}" && pwd -P)"', text)
+        self.assertIn("rsync -az --delete", text)
+        self.assertIn("--exclude='.env'", text)
+        self.assertIn("--exclude='jobs/'", text)
+        self.assertIn("--exclude='results.tsv'", text)
+        self.assertIn('docker image inspect python:3.12-slim-bookworm', text)
+        self.assertIn("docker.1ms.run/library/python:3.12-slim-bookworm", text)
+        self.assertIn("PIP_INDEX_URL", text)
+        self.assertIn("--pypi-file-host", text)
+        self.assertIn('PYPI_FILE_HOST=$(shell_quote "${PYPI_FILE_HOST}")', text)
+        self.assertIn('PYPI_INDEX_URL="${PYPI_INDEX_URL}"', text)
+        self.assertIn('PIP_INDEX_URL="${PYPI_INDEX_URL}"', text)
+        self.assertIn('UV_DEFAULT_INDEX="${PYPI_INDEX_URL}"', text)
+        self.assertIn("UV_HTTP_TIMEOUT=180", text)
+        self.assertIn('PYPI_FILE_HOST="${PYPI_FILE_HOST}"', text)
+        self.assertIn('COMPRESSOR_SRC="${REMOTE_PROJECT}"', text)
+        self.assertIn('COMPRESSOR_EXP_ROOT="${REMOTE_EXP_ROOT}"', text)
+        self.assertIn('cd "${EXP_DIR}"', text)
+        self.assertIn('export PATH="${HOME}/.local/uv-bootstrap/bin:${HOME}/.local/bin:${PATH}"', text)
+        self.assertIn("--smoke", text)
+        self.assertNotIn("systemctl restart docker", text)
+        self.assertNotIn("service docker restart", text)
+        self.assertNotIn("docker system prune", text)
+        self.assertNotIn("docker stop", text)
+
+    def test_server_sync_script_has_valid_bash_syntax(self) -> None:
+        result = subprocess.run(
+            ["bash", "-n", "sync_server_experiment.sh"],
+            cwd=REPO_ROOT,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_program_results_log_schema_omits_compressor_tokens(self) -> None:
         text = (REPO_ROOT / "program.md").read_text()

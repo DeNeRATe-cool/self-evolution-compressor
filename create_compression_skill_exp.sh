@@ -10,10 +10,16 @@ Usage:
 
 Options:
   --benchmark <name>  Benchmark directory to copy, for example hotpotqa.
-  --api-key  <key>    API key for codex-lab-init (or set CODEX_API_KEY env var).
+  --api-key  <key>    API key for codex-lab-init (or set CODEX_API_KEY/OPENAI_API_KEY).
   --model    <model>  Model name passed to codex-lab-init (default: gpt-5.4-mini).
   --api-base <url>    API base URL passed to codex-lab-init (default: https://api.tu-zi.com/v1).
   --force             Remove an existing destination before initializing.
+
+Environment:
+  COMPRESSOR_SRC       Source repo path (default: ~/Agent-lab/compression-skill).
+  COMPRESSOR_EXP_ROOT  Experiment root path (default: ~/Agent-lab/compression-evolve-lab).
+  PYPI_INDEX_URL       Package index for uv/pip inside the experiment.
+  PYPI_FILE_HOST       Optional package file mirror for uv.lock URL rewriting.
 
 Example:
   ./create_compression_skill_exp.sh --benchmark hotpotqa --api-key sk-xxx 3
@@ -22,10 +28,20 @@ EOF
 
 BENCHMARK=""
 EXP_ID=""
-API_KEY="${CODEX_API_KEY:-}"
+API_KEY="${CODEX_API_KEY:-${OPENAI_API_KEY:-}}"
 MODEL="gpt-5.4-mini"
 API_BASE="https://api.tu-zi.com/v1"
 FORCE=0
+PYPI_INDEX_URL="${PYPI_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+PIP_INDEX_URL="${PIP_INDEX_URL:-${PYPI_INDEX_URL}}"
+UV_DEFAULT_INDEX="${UV_DEFAULT_INDEX:-${PYPI_INDEX_URL}}"
+PIP_DEFAULT_TIMEOUT="${PIP_DEFAULT_TIMEOUT:-180}"
+PIP_RETRIES="${PIP_RETRIES:-10}"
+UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-180}"
+PYPI_FILE_HOST="${PYPI_FILE_HOST:-}"
+if [[ -z "${PYPI_FILE_HOST}" && "${PYPI_INDEX_URL%/}" == "https://pypi.tuna.tsinghua.edu.cn/simple" ]]; then
+  PYPI_FILE_HOST="https://pypi.tuna.tsinghua.edu.cn"
+fi
 
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
@@ -103,7 +119,7 @@ if [[ -z "${BENCHMARK}" || -z "${EXP_ID}" ]]; then
 fi
 
 if [[ -z "${API_KEY}" ]]; then
-  echo "error: --api-key is required (or set CODEX_API_KEY environment variable)." >&2
+  echo "error: --api-key is required (or set CODEX_API_KEY/OPENAI_API_KEY)." >&2
   usage
   exit 1
 fi
@@ -114,8 +130,9 @@ if ! [[ "${BENCHMARK}" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
 fi
 
 readonly AGENT_LAB="${HOME}/Agent-lab"
-readonly SRC="${AGENT_LAB}/compression-skill"
-readonly DST="${AGENT_LAB}/compression-evolve-lab/compression-skill-exp-${BENCHMARK}-${EXP_ID}"
+readonly SRC="${COMPRESSOR_SRC:-${AGENT_LAB}/compression-skill}"
+readonly EXP_ROOT="${COMPRESSOR_EXP_ROOT:-${AGENT_LAB}/compression-evolve-lab}"
+readonly DST="${EXP_ROOT}/compression-skill-exp-${BENCHMARK}-${EXP_ID}"
 
 if [[ ! -d "${SRC}/.git" ]]; then
   echo "error: source repository not found: ${SRC}" >&2
@@ -132,7 +149,12 @@ if ! command -v rsync >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! command -v codex-lab-init >/dev/null 2>&1; then
+CODEX_LAB_INIT_BIN="$(command -v codex-lab-init || true)"
+if [[ -z "${CODEX_LAB_INIT_BIN}" && -x "${HOME}/.local/bin/codex-lab-init" ]]; then
+  CODEX_LAB_INIT_BIN="${HOME}/.local/bin/codex-lab-init"
+fi
+
+if [[ -z "${CODEX_LAB_INIT_BIN}" ]]; then
   echo "error: codex-lab-init is required." >&2
   exit 1
 fi
@@ -147,9 +169,61 @@ if [[ -e "${DST}" ]]; then
 fi
 
 # Initialize workspace with codex-lab-init (handles git init)
-printf '%s\n' "${API_KEY}" | codex-lab-init "${DST}" "${MODEL}" "${API_BASE}"
+printf '%s\n' "${API_KEY}" | "${CODEX_LAB_INIT_BIN}" "${DST}" "${MODEL}" "${API_BASE}"
 
 mkdir -p "${DST}/benchmarks"
+
+append_isolated_env_line() {
+  local env_file="$1"
+  local line="$2"
+  grep -qxF "${line}" "${env_file}" 2>/dev/null || printf '%s\n' "${line}" >>"${env_file}"
+}
+
+append_isolated_env_export() {
+  local env_file="$1"
+  local name="$2"
+  local value="$3"
+  append_isolated_env_line "${env_file}" "export ${name}='${value}'"
+}
+
+configure_isolated_package_env() {
+  local env_file="${DST}/.codex-isolated/.env"
+  if [[ ! -f "${env_file}" ]]; then
+    echo "warning: isolated Codex env not found, skipped package-index configuration." >&2
+    return
+  fi
+
+  append_isolated_env_line "${env_file}" "# Package index defaults for repeatable server experiments."
+  append_isolated_env_export "${env_file}" "PYPI_INDEX_URL" "${PYPI_INDEX_URL}"
+  append_isolated_env_export "${env_file}" "PIP_INDEX_URL" "${PIP_INDEX_URL}"
+  append_isolated_env_export "${env_file}" "UV_DEFAULT_INDEX" "${UV_DEFAULT_INDEX}"
+  append_isolated_env_export "${env_file}" "PIP_DEFAULT_TIMEOUT" "${PIP_DEFAULT_TIMEOUT}"
+  append_isolated_env_export "${env_file}" "PIP_RETRIES" "${PIP_RETRIES}"
+  append_isolated_env_export "${env_file}" "UV_HTTP_TIMEOUT" "${UV_HTTP_TIMEOUT}"
+  if [[ -n "${PYPI_FILE_HOST}" ]]; then
+    append_isolated_env_export "${env_file}" "PYPI_FILE_HOST" "${PYPI_FILE_HOST}"
+  fi
+  append_isolated_env_line "${env_file}" 'export PATH="$REAL_HOME_FOR_CODEX/.local/uv-bootstrap/bin:$REAL_HOME_FOR_CODEX/.local/bin:$PATH"'
+}
+
+rewrite_uv_lock_package_urls() {
+  if [[ ! -f "${DST}/uv.lock" ]]; then
+    return
+  fi
+
+  local tmp_file="${DST}/uv.lock.tmp"
+  if [[ -n "${PYPI_FILE_HOST}" ]]; then
+    sed \
+      -e "s|https://pypi.org/simple|${PYPI_INDEX_URL%/}|g" \
+      -e "s|https://files.pythonhosted.org|${PYPI_FILE_HOST%/}|g" \
+      "${DST}/uv.lock" >"${tmp_file}"
+  else
+    sed "s|https://pypi.org/simple|${PYPI_INDEX_URL%/}|g" "${DST}/uv.lock" >"${tmp_file}"
+  fi
+  mv "${tmp_file}" "${DST}/uv.lock"
+}
+
+configure_isolated_package_env
 
 copy_dir() {
   local from="$1"
@@ -219,8 +293,10 @@ for name in .dockerignore .gitignore agent.py Dockerfile.base program.md pyproje
   fi
 done
 
+rewrite_uv_lock_package_urls
+
 if [[ -f "${DST}/.gitignore" ]]; then
-  awk '$0 != "results.tsv" { print }' "${DST}/.gitignore" >"${DST}/.gitignore.tmp"
+  awk '$0 != "results.tsv" && $0 != "experiment_notes.md" { print }' "${DST}/.gitignore" >"${DST}/.gitignore.tmp"
   if ! grep -qxF '.claude/' "${DST}/.gitignore.tmp" 2>/dev/null; then
     echo '.claude/' >> "${DST}/.gitignore.tmp"
   fi
@@ -235,6 +311,14 @@ fi
 
 cat >"${DST}/results.tsv" <<'EOF'
 commit	benchmark	split	mode	mechanism_family	score	passed	task_input_tokens	fallback_rate	status	description
+EOF
+
+cat >"${DST}/experiment_notes.md" <<'EOF'
+# Experiment Notes
+
+Append one concise "Before experiment" entry before editing the compressor and one "After experiment" entry after keep/discard.
+The after-entry must capture the observed failure mode, experience/lesson, and next implication.
+Prefer lessons from completed full-split jobs over live partial metrics. Do not log private secrets or full task data.
 EOF
 
 git -C "${DST}" add -A

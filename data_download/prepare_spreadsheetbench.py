@@ -15,6 +15,13 @@ DEFAULT_DEV_SIZE = 40
 DEFAULT_CACHE_DIR = Path("data/external/spreadsheetbench")
 HF_REPO_ID = "KAKA22/SpreadsheetBench"
 HF_ARCHIVE_FILENAME = "spreadsheetbench_912_v0.1.tar.gz"
+DEBIAN_APT_MIRROR = "https://mirrors.tuna.tsinghua.edu.cn/debian"
+LIBREOFFICE_SETUP = (
+    f"RUN sed -i 's#http://deb.debian.org/debian#{DEBIAN_APT_MIRROR}#g' /etc/apt/sources.list.d/debian.sources "
+    "&& apt-get update "
+    "&& apt-get install -y --no-install-recommends libreoffice-calc "
+    "&& rm -rf /var/lib/apt/lists/*\n"
+)
 
 
 def _select(
@@ -191,6 +198,10 @@ def _copy_local_task(path: Path, output: Path) -> None:
     dockerfile = dest / "environment" / "Dockerfile"
     if dockerfile.exists():
         text = dockerfile.read_text().replace("FROM autoagent-base", "FROM compression-skill-base")
+        text = text.replace(
+            "RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-calc && rm -rf /var/lib/apt/lists/*\n",
+            LIBREOFFICE_SETUP,
+        )
         dockerfile.write_text(text)
     _append_output_artifacts(dest, _output_names_from_instruction(dest / "instruction.md"))
 
@@ -235,7 +246,7 @@ def _write_generated_task(spec: dict, output: Path) -> None:
     )
     (task_dir / "environment" / "Dockerfile").write_text(
         "FROM compression-skill-base\n\n"
-        "RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-calc && rm -rf /var/lib/apt/lists/*\n\n"
+        f"{LIBREOFFICE_SETUP}\n"
         "COPY files/ /task/files/\n"
     )
     input_names = [path.name for path in input_files]

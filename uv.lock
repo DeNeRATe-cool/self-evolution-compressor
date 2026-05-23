@@ -362,8 +362,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "datasets" },
-    { name = "harbor" },
-    { name = "openai-agents" },
+    { name = "harbor", specifier = "==0.6.6" },
+    { name = "openai-agents", specifier = "==0.17.2" },
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "pydantic" },
