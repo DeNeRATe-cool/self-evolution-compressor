@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create a clean, narrow self-evolution workspace for one benchmark.
+# Create a small autoresearch-style compressor evolution workspace.
 set -euo pipefail
 
 usage() {
@@ -9,7 +9,7 @@ Usage:
   create_compression_skill_exp.sh <exp_id> --benchmark <name> --api-key <key>
 
 Options:
-  --benchmark <name>  Benchmark directory to copy, for example hotpotqa.
+  --benchmark <name>  Benchmark directory to copy, for example spreadsheetbench.
   --api-key  <key>    API key for codex-lab-init (or set CODEX_API_KEY/OPENAI_API_KEY).
   --model    <model>  Model name passed to codex-lab-init (default: gpt-5.4-mini).
   --api-base <url>    API base URL passed to codex-lab-init (default: https://api.tu-zi.com/v1).
@@ -20,9 +20,6 @@ Environment:
   COMPRESSOR_EXP_ROOT  Experiment root path (default: ~/Agent-lab/compression-evolve-lab).
   PYPI_INDEX_URL       Package index for uv/pip inside the experiment.
   PYPI_FILE_HOST       Optional package file mirror for uv.lock URL rewriting.
-
-Example:
-  ./create_compression_skill_exp.sh --benchmark hotpotqa --api-key sk-xxx 3
 EOF
 }
 
@@ -39,6 +36,8 @@ PIP_DEFAULT_TIMEOUT="${PIP_DEFAULT_TIMEOUT:-180}"
 PIP_RETRIES="${PIP_RETRIES:-10}"
 UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-180}"
 PYPI_FILE_HOST="${PYPI_FILE_HOST:-}"
+RESULTS_HEADER="commit	job	split	score	passed	total	api_prompt_tokens	status	description"
+
 if [[ -z "${PYPI_FILE_HOST}" && "${PYPI_INDEX_URL%/}" == "https://pypi.tuna.tsinghua.edu.cn/simple" ]]; then
   PYPI_FILE_HOST="https://pypi.tuna.tsinghua.edu.cn"
 fi
@@ -46,38 +45,22 @@ fi
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
     --benchmark)
-      if [[ "$#" -lt 2 ]]; then
-        echo "error: --benchmark requires a value." >&2
-        usage
-        exit 1
-      fi
+      [[ "$#" -ge 2 ]] || { echo "error: --benchmark requires a value." >&2; usage; exit 1; }
       BENCHMARK="$2"
       shift 2
       ;;
     --api-key)
-      if [[ "$#" -lt 2 ]]; then
-        echo "error: --api-key requires a value." >&2
-        usage
-        exit 1
-      fi
+      [[ "$#" -ge 2 ]] || { echo "error: --api-key requires a value." >&2; usage; exit 1; }
       API_KEY="$2"
       shift 2
       ;;
     --model)
-      if [[ "$#" -lt 2 ]]; then
-        echo "error: --model requires a value." >&2
-        usage
-        exit 1
-      fi
+      [[ "$#" -ge 2 ]] || { echo "error: --model requires a value." >&2; usage; exit 1; }
       MODEL="$2"
       shift 2
       ;;
     --api-base)
-      if [[ "$#" -lt 2 ]]; then
-        echo "error: --api-base requires a value." >&2
-        usage
-        exit 1
-      fi
+      [[ "$#" -ge 2 ]] || { echo "error: --api-base requires a value." >&2; usage; exit 1; }
       API_BASE="$2"
       shift 2
       ;;
@@ -168,10 +151,7 @@ if [[ -e "${DST}" ]]; then
   rm -rf "${DST}"
 fi
 
-# Initialize workspace with codex-lab-init (handles git init)
 printf '%s\n' "${API_KEY}" | "${CODEX_LAB_INIT_BIN}" "${DST}" "${MODEL}" "${API_BASE}"
-
-mkdir -p "${DST}/benchmarks"
 
 append_isolated_env_line() {
   local env_file="$1"
@@ -207,10 +187,7 @@ configure_isolated_package_env() {
 }
 
 rewrite_uv_lock_package_urls() {
-  if [[ ! -f "${DST}/uv.lock" ]]; then
-    return
-  fi
-
+  [[ -f "${DST}/uv.lock" ]] || return
   local tmp_file="${DST}/uv.lock.tmp"
   if [[ -n "${PYPI_FILE_HOST}" ]]; then
     sed \
@@ -222,8 +199,6 @@ rewrite_uv_lock_package_urls() {
   fi
   mv "${tmp_file}" "${DST}/uv.lock"
 }
-
-configure_isolated_package_env
 
 copy_dir() {
   local from="$1"
@@ -245,21 +220,10 @@ copy_dir() {
     "${from}" "${to}"
 }
 
-copy_dir "${SRC}/benchmarks/${BENCHMARK}/" "${DST}/benchmarks/${BENCHMARK}/"
-copy_dir "${SRC}/context_compression/" "${DST}/context_compression/"
+configure_isolated_package_env
 
-mkdir -p "${DST}/scripts"
-for script_name in \
-  compare_results.py \
-  run_benchmark.py \
-  validate_compressor.py; do
-  if [[ -f "${SRC}/scripts/${script_name}" ]]; then
-    cp -p "${SRC}/scripts/${script_name}" "${DST}/scripts/${script_name}"
-  else
-    echo "error: required script missing: scripts/${script_name}" >&2
-    exit 1
-  fi
-done
+mkdir -p "${DST}/benchmarks"
+copy_dir "${SRC}/benchmarks/${BENCHMARK}/" "${DST}/benchmarks/${BENCHMARK}/"
 
 mkdir -p "${DST}/tasks"
 for split_name in smoke dev; do
@@ -277,14 +241,13 @@ for split_name in smoke dev; do
   fi
 done
 
-for name in .dockerignore .gitignore agent.py Dockerfile.base program.md pyproject.toml uv.lock; do
+for name in .dockerignore .gitignore README.md agent.py Dockerfile.base program.md pyproject.toml uv.lock; do
   if [[ ! -f "${SRC}/${name}" ]]; then
     echo "warning: optional source file missing, skipped: ${name}" >&2
     continue
   fi
 
   if [[ "${name}" == ".gitignore" && -f "${DST}/${name}" ]]; then
-    # merge: append source rules that are not already present in destination
     while IFS= read -r line || [[ -n "${line}" ]]; do
       grep -qxF "${line}" "${DST}/${name}" 2>/dev/null || printf '%s\n' "${line}" >> "${DST}/${name}"
     done < "${SRC}/${name}"
@@ -296,7 +259,7 @@ done
 rewrite_uv_lock_package_urls
 
 if [[ -f "${DST}/.gitignore" ]]; then
-  awk '$0 != "results.tsv" && $0 != "experiment_notes.md" { print }' "${DST}/.gitignore" >"${DST}/.gitignore.tmp"
+  awk '$0 != "results.tsv" { print }' "${DST}/.gitignore" >"${DST}/.gitignore.tmp"
   if ! grep -qxF '.claude/' "${DST}/.gitignore.tmp" 2>/dev/null; then
     echo '.claude/' >> "${DST}/.gitignore.tmp"
   fi
@@ -309,34 +272,11 @@ else
   echo "warning: ${SRC}/.env not found; OpenAI credentials must be provided separately." >&2
 fi
 
-cat >"${DST}/results.tsv" <<'EOF'
-commit	benchmark	split	mode	mechanism_family	score	passed	ledger_task_input_tokens	ledger_original_input_tokens	saved_input_tokens	api_prompt_tokens	fallback_rate	status	description
-EOF
-
-cat >"${DST}/experiment_notes.md" <<'EOF'
-# Experiment Notes
-
-## Current Research State
-
-- Best retained run: none yet
-- Falsified families: none yet
-- Promising directions: identity baseline only
-- Hard constraints learned: preserve native item shape and tool-call pairing
-- Next search bias: establish a baseline, then explore one falsifiable mechanism at a time
-
-## Experiment Cards
-
-Write one before-card before editing and one after-card after keep/discard.
-
-Before-card fields: job name planned, mechanism family, prior evidence used, trajectory evidence used, intended package change, expected effect on score and tokens, disconfirming signal.
-After-card fields: job name, complete result, keep/discard/crash decision, verdict on the expectation, new lesson, next implication, what not to repeat.
-
-Prefer completed full-split evidence over live partial metrics. Do not log private secrets or full task data.
-EOF
+printf '%s\n' "${RESULTS_HEADER}" >"${DST}/results.tsv"
 
 git -C "${DST}" add -A
 git -C "${DST}" -c user.name="compression-skill-exp" -c user.email="compression-skill-exp@example.invalid" \
-  commit -m "initialize clean compression evolution environment"
+  commit -m "initialize autoresearch-lite compression workspace"
 
-echo "Created clean self-evolution workspace: ${DST}"
+echo "Created autoresearch-lite workspace: ${DST}"
 echo "Model: ${MODEL} | API base: ${API_BASE}"

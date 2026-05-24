@@ -1,20 +1,19 @@
-"""Harbor agent harness with benchmark-specific context compression hooks."""
+"""Minimal Harbor agent harness with an inline compressor hook."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
-import shutil
+import sys
 import time
 from datetime import datetime, timezone
+from hashlib import sha1
 from pathlib import Path
-from typing import Any
+from types import ModuleType
+from typing import Any, Callable
 
 from dotenv import load_dotenv
-
-from context_compression import build_call_model_input_filter
-from context_compression.direct_compressor import compressor_package_hash
-from context_compression.trace import TraceWriter
 
 try:
     from openai import AsyncOpenAI
@@ -54,13 +53,9 @@ except Exception:  # pragma: no cover - lets static checks import local modules 
         return None
 
 
-# ============================================================================
-# EDITABLE FOR NORMAL DEVELOPMENT, FIXED DURING BENCHMARK-SPECIFIC SKILL RUNS
-# ============================================================================
-
 SYSTEM_PROMPT = """You are a benchmark task agent. Solve the task, use tools when useful, and write the required output artifact exactly where the instruction asks.
 
-The conversation history may be filtered by a benchmark-specific context compressor. Treat summaries as lossy context. Prefer exact current instructions, file paths, verifier feedback, and recent tool results over older summaries.
+The conversation history may be filtered by a benchmark-specific compressor. Treat compression as lossy. Prefer exact current instructions, file paths, verifier feedback, and recent tool results over older summaries.
 """
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-5")
 MAX_TURNS = int(os.environ.get("MAX_TURNS", "30"))
@@ -76,6 +71,127 @@ def configure_openai() -> None:
         kwargs["base_url"] = os.environ["OPENAI_BASE_URL"]
     if kwargs:
         set_default_openai_client(AsyncOpenAI(**kwargs), use_for_tracing=False)
+
+
+def _local_import_roots(compressor_root: Path) -> set[str]:
+    roots = {path.stem for path in compressor_root.glob("*.py") if path.is_file()}
+    roots.update(path.name for path in compressor_root.iterdir() if (path / "__init__.py").is_file())
+    return roots
+
+
+def _load_module(entrypoint: Path, compressor_root: Path) -> ModuleType:
+    module_name = f"_autoresearch_compressor_{sha1(str(compressor_root.resolve()).encode()).hexdigest()}"
+    local_roots = _local_import_roots(compressor_root)
+    previous_modules = {name: sys.modules.get(name) for name in local_roots}
+    for name in local_roots:
+        sys.modules.pop(name, None)
+    sys.path.insert(0, str(compressor_root))
+    try:
+        spec = importlib.util.spec_from_file_location(module_name, entrypoint)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"could not load compressor module: {entrypoint}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        try:
+            sys.path.remove(str(compressor_root))
+        except ValueError:
+            pass
+        for name, previous in previous_modules.items():
+            if previous is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = previous
+
+
+def load_compressor(compressor_root: str | Path) -> Callable[[dict[str, Any]], list[Any]]:
+    root = Path(compressor_root)
+    entrypoint = root / "compressor.py"
+    if not entrypoint.exists():
+        raise FileNotFoundError(f"missing compressor entrypoint: {entrypoint}")
+    module = _load_module(entrypoint, root)
+    compress = getattr(module, "compress", None)
+    if not callable(compress):
+        raise TypeError(f"{entrypoint} must define callable compress(payload)")
+    return compress
+
+
+def _item_chars(items: list[Any]) -> int:
+    total = 0
+    for item in items:
+        try:
+            total += len(json.dumps(item, ensure_ascii=False, default=str))
+        except TypeError:
+            total += len(str(item))
+    return total
+
+
+def _model_input_data(instructions: str | None, input_items: list[Any]) -> Any:
+    try:
+        from agents.run_config import ModelInputData
+
+        return ModelInputData(input=input_items, instructions=instructions)
+    except Exception:
+        return {"instructions": instructions, "input": input_items}
+
+
+def build_call_model_input_filter(
+    *,
+    mode: str = "identity",
+    benchmark: str = "unknown",
+    compressor_root: str | Path | None = None,
+    logs_dir: str | Path | None = None,
+) -> Callable[[Any], Any]:
+    call_index = 0
+    logs_path = Path(logs_dir) if logs_dir else None
+    if logs_path:
+        logs_path.mkdir(parents=True, exist_ok=True)
+
+    async def filter_fn(data: Any) -> Any:
+        nonlocal call_index
+        call_index += 1
+        model_data = getattr(data, "model_data", data)
+        instructions = getattr(model_data, "instructions", None)
+        input_items = list(getattr(model_data, "input", []) or [])
+
+        if mode == "identity":
+            return _model_input_data(instructions, input_items)
+
+        if not compressor_root:
+            raise RuntimeError("COMPRESSOR_ROOT is required when COMPRESSOR_MODE=direct")
+
+        payload = {
+            "instructions": instructions,
+            "input_items": input_items,
+            "model": MODEL,
+            "benchmark": benchmark,
+            "call_index": call_index,
+        }
+        started = time.perf_counter()
+        compress = load_compressor(compressor_root)
+        compressed_items = compress(payload)
+        runtime_ms = int((time.perf_counter() - started) * 1000)
+        if not isinstance(compressed_items, list):
+            raise TypeError("compress(payload) must return a list of input items")
+
+        if logs_path:
+            trace = {
+                "call_index": call_index,
+                "benchmark": benchmark,
+                "compressor_root": str(compressor_root),
+                "original_item_count": len(input_items),
+                "compressed_item_count": len(compressed_items),
+                "original_chars": _item_chars(input_items),
+                "compressed_chars": _item_chars(compressed_items),
+                "runtime_ms": runtime_ms,
+            }
+            with (logs_path / "compression_trace.jsonl").open("a") as f:
+                f.write(json.dumps(trace, ensure_ascii=False, default=str) + "\n")
+
+        return _model_input_data(instructions, compressed_items)
+
+    return filter_fn
 
 
 def create_tools(environment: BaseEnvironment) -> list[FunctionTool]:
@@ -106,41 +222,27 @@ def create_agent(environment: BaseEnvironment) -> Agent:
 
 
 def create_run_config(logs_dir: Path) -> RunConfig:
-    mode = os.environ.get("COMPRESSOR_MODE", "identity")
-    benchmark = os.environ.get("COMPRESSOR_BENCHMARK", "unknown")
-    token_budget = int(os.environ.get("COMPRESSOR_TOKEN_BUDGET", "12000"))
     compressor_root = os.environ.get("COMPRESSOR_ROOT")
-    compressor_timeout_sec = float(os.environ.get("COMPRESSOR_TIMEOUT_SEC", "5"))
-    trace_writer = TraceWriter(logs_dir)
-    compressor_hash = None
-    if compressor_root and Path(compressor_root).exists():
-        source_root = Path(compressor_root)
-        compressor_hash = compressor_package_hash(source_root)
-        shutil.copytree(
-            source_root,
-            logs_dir / "compressor_package",
-            dirs_exist_ok=True,
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+    mode = os.environ.get("COMPRESSOR_MODE") or ("direct" if compressor_root else "identity")
+    benchmark = os.environ.get("COMPRESSOR_BENCHMARK", "unknown")
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    (logs_dir / "compression_config.json").write_text(
+        json.dumps(
+            {
+                "mode": mode,
+                "benchmark": benchmark,
+                "compressor_root": compressor_root,
+                "contract": "compress(payload: dict) -> list[dict]",
+            },
+            indent=2,
         )
-    trace_writer.write_extra(
-        "compression_config.json",
-        {
-            "mode": mode,
-            "benchmark": benchmark,
-            "compressor_root": compressor_root,
-            "compressor_hash": compressor_hash,
-            "token_budget": token_budget,
-        },
     )
     return RunConfig(
         call_model_input_filter=build_call_model_input_filter(
             mode=mode,
-            model=MODEL,
-            token_budget=token_budget,
-            trace_writer=trace_writer,
             benchmark=benchmark,
             compressor_root=compressor_root,
-            compressor_timeout_sec=compressor_timeout_sec,
+            logs_dir=logs_dir,
         )
     )
 
@@ -158,10 +260,6 @@ async def run_task(environment: BaseEnvironment, instruction: str, logs_dir: Pat
     duration_ms = int((time.time() - t0) * 1000)
     return result, duration_ms
 
-
-# ============================================================================
-# FIXED ADAPTER BOUNDARY: Harbor integration and trajectory serialization.
-# ============================================================================
 
 def to_atif(result: object, model: str, duration_ms: int = 0) -> dict:
     steps: list[dict] = []
@@ -270,17 +368,10 @@ class AutoAgent(BaseAgent):
         context.n_output_tokens = final_metrics.get("total_completion_tokens", 0)
         context.n_cache_tokens = final_metrics.get("total_cached_tokens", 0)
 
-        ledger_path = self.logs_dir / "token_ledger.json"
-        if ledger_path.exists():
-            try:
-                context.extra = {**getattr(context, "extra", {}), "compression": json.loads(ledger_path.read_text())}
-            except Exception:
-                pass
-
         print(
             f"turns={len(getattr(result, 'raw_responses', []))} duration_ms={duration_ms} "
             f"input={context.n_input_tokens} output={context.n_output_tokens}"
         )
 
 
-__all__ = ["AutoAgent"]
+__all__ = ["AutoAgent", "build_call_model_input_filter", "load_compressor"]

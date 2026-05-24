@@ -14,7 +14,7 @@ Options:
   --project-name <name>   Remote source directory name (default: compressor).
   --pypi-index <url>      PyPI index used for remote Docker/uv operations.
   --pypi-file-host <url>  Optional package file mirror for uv.lock URL rewriting.
-  --smoke                Also run remote unit/validator/one-task Harbor smoke checks.
+  --smoke                Also run remote compressor import and one-task Harbor smoke checks.
   --skip-build           Skip the remote Docker base image build.
   --no-env               Do not upload local .env to the remote source repo.
   --force                Replace an existing experiment destination.
@@ -274,7 +274,7 @@ UV_HTTP_TIMEOUT=180 \
 PYPI_FILE_HOST="${PYPI_FILE_HOST}" \
 COMPRESSOR_SRC="${REMOTE_PROJECT}" \
 COMPRESSOR_EXP_ROOT="${REMOTE_EXP_ROOT}" \
-"${create_args[@]}"
+bash "${create_args[@]}"
 
 EXP_DIR="${REMOTE_EXP_ROOT}/compression-skill-exp-${BENCHMARK}-${EXP_ID}"
 echo "[remote] experiment workspace: ${EXP_DIR}"
@@ -290,23 +290,46 @@ if [[ "${RUN_SMOKE}" -eq 1 ]]; then
   export UV_HTTP_TIMEOUT=180
   export PATH="${HOME}/.local/uv-bootstrap/bin:${HOME}/.local/bin:${PATH}"
 
-  uv run --default-index "${PYPI_INDEX_URL}" --frozen python -m unittest discover -s tests
-
   compressor_root="benchmarks/${BENCHMARK}/compressors/${BENCHMARK}-compressor"
   if [[ -d "${compressor_root}" ]]; then
-    uv run --default-index "${PYPI_INDEX_URL}" --frozen python scripts/validate_compressor.py "${compressor_root}"
+    COMPRESSOR_ROOT="${compressor_root}" COMPRESSOR_BENCHMARK="${BENCHMARK}" \
+      uv run --default-index "${PYPI_INDEX_URL}" --frozen python - <<'PY'
+import importlib.util
+import os
+from pathlib import Path
+
+root = Path(os.environ["COMPRESSOR_ROOT"])
+entrypoint = root / "compressor.py"
+spec = importlib.util.spec_from_file_location("remote_smoke_compressor", entrypoint)
+if spec is None or spec.loader is None:
+    raise SystemExit(f"cannot load {entrypoint}")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+payload = {
+    "instructions": "remote compressor smoke",
+    "input_items": [{"role": "user", "content": "hello"}],
+    "model": "gpt-5",
+    "benchmark": os.environ["COMPRESSOR_BENCHMARK"],
+    "call_index": 1,
+}
+result = module.compress(payload)
+if not isinstance(result, list):
+    raise SystemExit("compress(payload) must return a list")
+print(f"compressor smoke ok: {len(result)} items")
+PY
   else
-    echo "[remote] skip compressor validation, missing ${compressor_root}"
+    echo "[remote] skip compressor smoke, missing ${compressor_root}"
   fi
 
   if [[ -d tasks/smoke ]]; then
-    uv run --default-index "${PYPI_INDEX_URL}" --frozen python scripts/run_benchmark.py \
-      --tasks tasks/smoke \
-      --job-name "server-smoke-${BENCHMARK}-${EXP_ID}" \
-      --concurrency 1 \
-      --limit 1 \
-      --mode direct \
-      --benchmark "${BENCHMARK}"
+    COMPRESSOR_ROOT="${compressor_root}" COMPRESSOR_BENCHMARK="${BENCHMARK}" \
+      uv run --default-index "${PYPI_INDEX_URL}" --frozen harbor run \
+      -p tasks/smoke \
+      -n 1 \
+      -l 1 \
+      --agent-import-path agent:AutoAgent \
+      -o jobs \
+      --job-name "server-smoke-${BENCHMARK}-${EXP_ID}"
   else
     echo "[remote] skip Harbor smoke, missing tasks/smoke"
   fi

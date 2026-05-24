@@ -1,292 +1,59 @@
+# Autoresearch-Lite Compression Skill
+
+This branch is a small self-evolution workspace for SpreadsheetBench context compression. It keeps the harness thin: `agent.py` loads the active compressor package directly, and the meta agent owns validation, comparison, memory, and summaries by following `program.md`.
+
 ## Quick Start
 
-> 默认使用 Tuzi API，GPT-5.4 mini
->
-> 目前包含 HotpotQA / SpreadSheetBench 分支实验
+Install Codex CLI, then prepare local tasks if needed:
 
-- 安装 [Codex CLI](https://developers.openai.com/codex/cli)
-
-- 配置 Codex 实验隔离环境，隔开用户全局设置
-
-  - `vim ~/.local/bin/codex-lab-init`，文件内容附末尾
-
-  - `chmod +x ~/.local/bin/codex-lab-init`
-
-  - 初始化：`codex-lab-init ./exp-hotpotqa gpt-5 https://api.tu-zi.com/v1`
-
-  - 启动：
-
-    ```
-    cd ./exp-hotpotqa
-    ./.codex-isolated/codex-clean
-    ```
-
-  - 长程自动实验：`./.codex-isolated/codex-clean-yolo`
-
-- 下载 benchmark 数据
-
-  ```
-  python data_download/prepare_spreadsheetbench.py --source hf --split dev --output tasks/dev --smoke-size 5 --dev-size 500 --clean
-  ```
-
-- 创建初始镜像
-
-  ```
-  docker build -f Dockerfile.base -t compression-skill-base .
-  ```
-
-- 创建实验环境
-
-  ```
-  ./create_compression_skill_exp.sh <exp_id> --benchmark <benchmark_name> --api-key [sk-xxx]
-  ```
-
-- 开始实验：切换到实验目录，然后进行长程自动实验并给出 prompt
-
-  ```
-  Hi have a look at program.md and let's kick off a new experiment! # Claude Code
-  /goal Follow program.md as the full specification. Run the eval-driven experiment loop until the benchmark score reaches at least 80%, while optimizing for token efficiency throughout. # Codex CLI
-  /goal Follow program.md as the binding specification. Evolve only the SpreadsheetBench compressor package, and decide the package code changes yourself from completed evidence instead of waiting for a supplied method. Optimize for lower task-agent input tokens while preserving benchmark score; accuracy gains are a bonus, not the primary promise of compression. Run one full tasks/dev experiment at a time, use scripts/compare_results.py as the source of truth, append its results_tsv_row to results.tsv, handle timeout/crash cases as program.md specifies, commit compressor package changes only after keep, revert only the compressor package on discard/crash, keep experiment_notes.md useful, avoid tight polling during long benchmark runs by waiting with shell-side monitoring or long intervals and waking only for meaningful state changes or final results, and continue until score >= 0.80 or a real blocker prevents progress. # Codex Advice
-  ```
-
-## Appendix
-
+```bash
+python data_download/prepare_spreadsheetbench.py --source hf --split dev --output tasks/dev --smoke-size 5 --dev-size 500 --clean
 ```
-# ~/.local/bin/codex-lab-init
 
-#!/usr/bin/env bash
-set -euo pipefail
+Build the base image:
 
-# Usage:
-#   codex-lab-init <project_dir> [model] [base_url]
-#
-# Example:
-#   codex-lab-init ./exp-hotpotqa gpt-5 https://api.tu-zi.com/v1
+```bash
+docker build -f Dockerfile.base -t compression-skill-base .
+```
 
-PROJECT_DIR="${1:-.}"
-MODEL="${2:-gpt-5}"
-BASE_URL="${3:-}"
+Create an experiment workspace:
 
-if ! command -v codex >/dev/null 2>&1; then
-  echo "ERROR: codex command not found. Please install Codex CLI first." >&2
-  exit 1
-fi
+```bash
+./create_compression_skill_exp.sh 1 --benchmark spreadsheetbench --api-key sk-xxx
+```
 
-mkdir -p "$PROJECT_DIR"
-cd "$PROJECT_DIR"
+Start Codex inside the created workspace:
 
-ROOT="$(pwd -P)"
-REAL_HOME="${HOME}"
+```bash
+cd ~/Agent-lab/compression-evolve-lab/compression-skill-exp-spreadsheetbench-1
+./.codex-isolated/codex-clean-yolo
+```
 
-ISO_DIR="$ROOT/.codex-isolated"
-CODEX_HOME_DIR="$ISO_DIR/codex-home"
-FAKE_HOME_DIR="$ISO_DIR/fake-home"
+Suggested prompt:
 
-mkdir -p "$CODEX_HOME_DIR" "$FAKE_HOME_DIR" "$FAKE_HOME_DIR/.agents/skills"
+```text
+/goal Follow program.md as the binding specification. Evolve only the SpreadsheetBench compressor package. Own the smoke checks, benchmark runs, result comparison, append-only results.tsv logging, and any lightweight memory files you find useful; before each new change, inspect prior results.tsv rows, job artifacts, trajectories, verifier outputs, compression traces, and your own notes to record failure modes and reusable lessons. Keep the repository minimal, run one full tasks/dev experiment at a time, preserve benchmark score first, reduce task-agent input size second, and continue until score >= 0.80 or a real blocker prevents progress.
+```
 
-if [[ -z "$BASE_URL" ]]; then
-  read -r -p "OPENAI_BASE_URL, e.g. https://api.tu-zi.com/v1: " BASE_URL
-fi
+## Minimal Contract
 
-read -r -s -p "OPENAI_API_KEY: " OPENAI_API_KEY
-echo
+The active compressor is:
 
-if [[ -z "$OPENAI_API_KEY" ]]; then
-  echo "ERROR: OPENAI_API_KEY is empty." >&2
-  exit 1
-fi
+```text
+benchmarks/spreadsheetbench/compressors/spreadsheetbench-compressor/compressor.py
+```
 
-if [[ -z "$BASE_URL" ]]; then
-  echo "ERROR: OPENAI_BASE_URL is empty." >&2
-  exit 1
-fi
+It defines:
 
-if [[ ! -d "$ROOT/.git" ]]; then
-  git init -q
-fi
+```python
+def compress(payload: dict) -> list[dict]:
+    return list(payload.get("input_items") or [])
+```
 
-# 防止隔离环境进入 git
-touch "$ROOT/.gitignore"
-grep -qxF ".codex-isolated/" "$ROOT/.gitignore" || cat >> "$ROOT/.gitignore" <<'EOF'
+`agent.py` calls this function before every model request when `COMPRESSOR_ROOT` is set. Benchmark runs can be launched directly:
 
-# isolated Codex runtime
-.codex-isolated/
-EOF
-
-cat > "$ISO_DIR/.env" <<EOF
-export OPENAI_API_KEY='$OPENAI_API_KEY'
-export OPENAI_BASE_URL='$BASE_URL'
-export CODEX_MODEL='$MODEL'
-export REAL_HOME_FOR_CODEX='$REAL_HOME'
-EOF
-
-chmod 600 "$ISO_DIR/.env"
-
-cat > "$CODEX_HOME_DIR/config.toml" <<EOF
-model = "$MODEL"
-model_provider = "tuzi"
-
-forced_login_method = "api"
-
-model_reasoning_effort = "xhigh"
-
-# 尽量避免从父目录/项目文档注入指令
-project_root_markers = []
-project_doc_fallback_filenames = []
-project_doc_max_bytes = 0
-
-approval_policy = "on-request"
-sandbox_mode = "workspace-write"
-
-[model_providers.tuzi]
-name = "Tuzi"
-base_url = "$BASE_URL"
-env_key = "OPENAI_API_KEY"
-wire_api = "responses"
-
-[features]
-hooks = false
-plugin_hooks = false
-memories = false
-skill_mcp_dependency_install = false
-goals = true
-
-[memories]
-use_memories = false
-generate_memories = false
-
-[sandbox_workspace_write]
-network_access = true
-writable_roots = [
-  "$REAL_HOME/.cache",
-  "$REAL_HOME/.config",
-  "$REAL_HOME/.local",
-  "$REAL_HOME/.npm",
-  "$REAL_HOME/.pnpm-store",
-  "$REAL_HOME/.yarn",
-  "$REAL_HOME/.cargo",
-  "$REAL_HOME/.rustup",
-  "$REAL_HOME/.uv",
-  "$REAL_HOME/go",
-  "$REAL_HOME/Library/Caches",
-  "$REAL_HOME/Library/Application Support/pnpm"
-]
-
-[shell_environment_policy]
-inherit = "all"
-
-[shell_environment_policy.set]
-HOME = "$REAL_HOME"
-EOF
-
-cat > "$ISO_DIR/codex-clean" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-
-ISO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-ROOT="$(cd "$ISO_DIR/.." && pwd -P)"
-CODEX_HOME_DIR="$ISO_DIR/codex-home"
-FAKE_HOME_DIR="$ISO_DIR/fake-home"
-
-if [[ ! -f "$ISO_DIR/.env" ]]; then
-  echo "ERROR: missing $ISO_DIR/.env. Please run codex-lab-init again." >&2
-  exit 1
-fi
-
-# shellcheck disable=SC1091
-source "$ISO_DIR/.env"
-
-export CODEX_HOME="$CODEX_HOME_DIR"
-export HOME="$FAKE_HOME_DIR"
-export OPENAI_API_KEY
-export OPENAI_BASE_URL
-
-mkdir -p "$CODEX_HOME" "$HOME/.agents/skills"
-
-# 如果项目根目录自己存在这些东西，说明它们可能影响实验隔离，直接拒绝启动。
-if [[ -d "$ROOT/.agents/skills" ]]; then
-  echo "ERROR: $ROOT/.agents/skills exists and may be loaded as repo skills." >&2
-  echo "Rename/remove it before running isolated Codex." >&2
-  exit 2
-fi
-
-if [[ -f "$ROOT/AGENTS.md" || -f "$ROOT/AGENTS.override.md" ]]; then
-  echo "ERROR: AGENTS.md or AGENTS.override.md exists in this project." >&2
-  echo "Rename/remove it before running isolated Codex." >&2
-  exit 3
-fi
-
-printf '%s' "$OPENAI_API_KEY" | codex login --with-api-key >/dev/null
-
-cd "$ROOT"
-exec codex "$@"
-EOF
-
-chmod +x "$ISO_DIR/codex-clean"
-
-cat > "$ISO_DIR/codex-clean-yolo" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-
-ISO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-ROOT="$(cd "$ISO_DIR/.." && pwd -P)"
-CODEX_HOME_DIR="$ISO_DIR/codex-home"
-FAKE_HOME_DIR="$ISO_DIR/fake-home"
-
-if [[ ! -f "$ISO_DIR/.env" ]]; then
-  echo "ERROR: missing $ISO_DIR/.env. Please run codex-lab-init again." >&2
-  exit 1
-fi
-
-# shellcheck disable=SC1091
-source "$ISO_DIR/.env"
-
-export CODEX_HOME="$CODEX_HOME_DIR"
-export HOME="$FAKE_HOME_DIR"
-export OPENAI_API_KEY
-export OPENAI_BASE_URL
-
-mkdir -p "$CODEX_HOME" "$HOME/.agents/skills"
-
-if [[ -d "$ROOT/.agents/skills" ]]; then
-  echo "ERROR: $ROOT/.agents/skills exists and may be loaded as repo skills." >&2
-  exit 2
-fi
-
-if [[ -f "$ROOT/AGENTS.md" || -f "$ROOT/AGENTS.override.md" ]]; then
-  echo "ERROR: AGENTS.md or AGENTS.override.md exists in this project." >&2
-  exit 3
-fi
-
-printf '%s' "$OPENAI_API_KEY" | codex login --with-api-key >/dev/null
-
-cd "$ROOT"
-
-exec codex \
-  -c 'approval_policy="never"' \
-  -c 'sandbox_mode="danger-full-access"' \
-  "$@"
-EOF
-
-chmod +x "$ISO_DIR/codex-clean-yolo"
-
-cat <<EOF
-
-Done.
-
-Project: $ROOT
-Model:   $MODEL
-Base:    $BASE_URL
-
-Start safe isolated Codex:
-
-  cd "$ROOT"
-  ./.codex-isolated/codex-clean
-
-Start YOLO mode:
-
-  cd "$ROOT"
-  ./.codex-isolated/codex-clean-yolo
-
-EOF
+```bash
+COMPRESSOR_ROOT=benchmarks/spreadsheetbench/compressors/spreadsheetbench-compressor \
+COMPRESSOR_BENCHMARK=spreadsheetbench \
+uv run harbor run -p tasks/dev -n 20 --agent-import-path agent:AutoAgent -o jobs --job-name spreadsheetbench-dev-001
 ```
