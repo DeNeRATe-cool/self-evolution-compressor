@@ -46,7 +46,7 @@
   ```
   Hi have a look at program.md and let's kick off a new experiment! # Claude Code
   /goal Follow program.md as the full specification. Run the eval-driven experiment loop until the benchmark score reaches at least 80%, while optimizing for token efficiency throughout. # Codex CLI
-  /goal Follow program.md as the binding specification. Continuously improve the SpreadsheetBench compressor until a completed full-split tasks/dev run reaches score >= 0.80 while keeping task-agent input tokens low. Run exactly one experiment at a time: analyse the history trajectory and experience, edit only the compressor package, validate it, run one benchmark job to completion, compute complete score and passed/total, decide keep or discard, update results.tsv and experiment_notes.md, then try next evolution. While a benchmark is running, do not use tight model polling; wait with long intervals or shell-side monitoring and only wake for meaningful state changes or final results. Continue until interrupted, the target score is reached, or a real blocker prevents progress. # Codex Advice
+  /goal Follow program.md as the binding specification. Evolve only the SpreadsheetBench compressor package. Optimize for lower task-agent input tokens while preserving benchmark score; accuracy gains are a bonus, not the primary promise of compression. Run one full tasks/dev experiment at a time, use scripts/compare_results.py as the source of truth, append its results_tsv_row to results.tsv, keep experiment_notes.md useful by updating Current Research State and writing before/after Experiment Cards, and continue until score >= 0.80 or a real blocker prevents progress. # Codex Advice
   ```
 
 ## Appendix
@@ -290,4 +290,3 @@ Start YOLO mode:
 
 EOF
 ```
-

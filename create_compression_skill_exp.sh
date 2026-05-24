@@ -310,15 +310,28 @@ else
 fi
 
 cat >"${DST}/results.tsv" <<'EOF'
-commit	benchmark	split	mode	mechanism_family	score	passed	task_input_tokens	fallback_rate	status	description
+commit	benchmark	split	mode	mechanism_family	score	passed	ledger_task_input_tokens	ledger_original_input_tokens	saved_input_tokens	api_prompt_tokens	fallback_rate	status	description
 EOF
 
 cat >"${DST}/experiment_notes.md" <<'EOF'
 # Experiment Notes
 
-Append one concise "Before experiment" entry before editing the compressor and one "After experiment" entry after keep/discard.
-The after-entry must capture the observed failure mode, experience/lesson, and next implication.
-Prefer lessons from completed full-split jobs over live partial metrics. Do not log private secrets or full task data.
+## Current Research State
+
+- Best retained run: none yet
+- Falsified families: none yet
+- Promising directions: identity baseline only
+- Hard constraints learned: preserve native item shape and tool-call pairing
+- Next search bias: establish a baseline, then explore one falsifiable mechanism at a time
+
+## Experiment Cards
+
+Write one before-card before editing and one after-card after keep/discard.
+
+Before-card fields: job name planned, mechanism family, prior evidence used, hypothesis, disconfirming signal.
+After-card fields: job name, complete result, keep/discard decision, verdict on the hypothesis, new lesson, next implication, what not to repeat.
+
+Prefer completed full-split evidence over live partial metrics. Do not log private secrets or full task data.
 EOF
 
 git -C "${DST}" add -A

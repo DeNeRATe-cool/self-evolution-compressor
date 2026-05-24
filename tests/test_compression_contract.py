@@ -657,7 +657,7 @@ def compress(payload: dict) -> dict:
         self.assertNotIn("COMPRESSOR_GENERATOR_SKILL_ROOT", env)
         self.assertNotIn("COMPRESSOR_GENERATED_PATH", env)
 
-    def test_compare_results_uses_score_and_task_input_tokens_without_compressor_tokens(self) -> None:
+    def test_compare_results_uses_score_and_ledger_tokens_without_compressor_tokens(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             candidate_task = root / "candidate" / "task__1"
@@ -696,9 +696,50 @@ def compress(payload: dict) -> dict:
 
         self.assertNotIn("compressor_tokens", candidate)
         self.assertEqual(candidate["status"] if "status" in candidate else compare_results.decide(candidate, best), "keep")
-        self.assertEqual(candidate["task_input_tokens"], 800)
-        self.assertEqual(candidate["original_input_tokens"], 1000)
+        self.assertEqual(candidate["ledger_task_input_tokens"], 800)
+        self.assertEqual(candidate["ledger_original_input_tokens"], 1000)
         self.assertEqual(candidate["saved_input_tokens"], 200)
+
+    def test_compare_results_reports_api_prompt_tokens_and_tsv_row(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            candidate_task = root / "candidate" / "task__1"
+            (candidate_task / "verifier").mkdir(parents=True)
+            (candidate_task / "agent").mkdir()
+            (candidate_task / "verifier" / "reward.txt").write_text("1.0")
+            (candidate_task / "agent" / "token_ledger.json").write_text(
+                json.dumps(
+                    {
+                        "calls": 1,
+                        "original_input_tokens": 1000,
+                        "task_input_tokens": 800,
+                        "fallback_calls": 0,
+                    }
+                )
+            )
+            (candidate_task / "agent" / "trajectory.json").write_text(
+                json.dumps({"final_metrics": {"total_prompt_tokens": 777}})
+            )
+
+            summary = compare_results.summarize_job(root / "candidate")
+            summary["status"] = "keep"
+            row = compare_results.format_results_row(
+                summary,
+                {
+                    "commit": "abc1234",
+                    "benchmark": "spreadsheetbench",
+                    "split": "dev",
+                    "mode": "direct",
+                    "mechanism_family": "probe",
+                    "description": "job=probe\twith tab",
+                },
+            )
+
+        self.assertEqual(summary["api_prompt_tokens"], 777)
+        self.assertEqual(
+            row,
+            "abc1234\tspreadsheetbench\tdev\tdirect\tprobe\t1.0\t1/1\t800\t1000\t200\t777\t0.0\tkeep\tjob=probe with tab",
+        )
 
     def test_compare_results_counts_missing_rewards_as_failed_tasks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -728,34 +769,34 @@ def compress(payload: dict) -> dict:
     def test_compare_results_decision_matches_program_rules(self) -> None:
         best = {
             "score": 0.50,
-            "task_input_tokens": 1000,
+            "ledger_task_input_tokens": 1000,
             "fallback_rate": 0.0,
         }
 
         self.assertEqual(
             compare_results.decide(
-                {"score": 0.51, "task_input_tokens": 1100, "fallback_rate": 0.0},
+                {"score": 0.51, "ledger_task_input_tokens": 1100, "fallback_rate": 0.0},
                 best,
             ),
             "keep",
         )
         self.assertEqual(
             compare_results.decide(
-                {"score": 0.49, "task_input_tokens": 900, "fallback_rate": 0.0},
+                {"score": 0.49, "ledger_task_input_tokens": 900, "fallback_rate": 0.0},
                 best,
             ),
             "keep",
         )
         self.assertEqual(
             compare_results.decide(
-                {"score": 0.48, "task_input_tokens": 900, "fallback_rate": 0.0},
+                {"score": 0.48, "ledger_task_input_tokens": 900, "fallback_rate": 0.0},
                 best,
             ),
             "discard",
         )
         self.assertEqual(
             compare_results.decide(
-                {"score": 0.60, "task_input_tokens": 800, "fallback_rate": 0.21},
+                {"score": 0.60, "ledger_task_input_tokens": 800, "fallback_rate": 0.21},
                 best,
             ),
             "discard",
@@ -770,10 +811,12 @@ def compress(payload: dict) -> dict:
         self.assertNotIn("validate_skill.py", text)
         self.assertNotIn("validate_generated_compressor.py", text)
         self.assertIn(
-            "commit\tbenchmark\tsplit\tmode\tmechanism_family\tscore\tpassed\ttask_input_tokens\tfallback_rate\tstatus\tdescription",
+            "commit\tbenchmark\tsplit\tmode\tmechanism_family\tscore\tpassed\tledger_task_input_tokens\tledger_original_input_tokens\tsaved_input_tokens\tapi_prompt_tokens\tfallback_rate\tstatus\tdescription",
             text,
         )
-        self.assertNotIn("task_input_tokens\tcompressor_tokens\tfallback_rate", text)
+        self.assertNotIn("compressor_tokens", text)
+        self.assertIn("## Current Research State", text)
+        self.assertIn("## Experiment Cards", text)
 
     def test_experiment_workspace_script_supports_server_path_overrides(self) -> None:
         text = (REPO_ROOT / "create_compression_skill_exp.sh").read_text()
@@ -920,10 +963,10 @@ cat >/dev/null
     def test_program_results_log_schema_omits_compressor_tokens(self) -> None:
         text = (REPO_ROOT / "program.md").read_text()
         self.assertIn(
-            "commit\tbenchmark\tsplit\tmode\tmechanism_family\tscore\tpassed\ttask_input_tokens\tfallback_rate\tstatus\tdescription",
+            "commit\tbenchmark\tsplit\tmode\tmechanism_family\tscore\tpassed\tledger_task_input_tokens\tledger_original_input_tokens\tsaved_input_tokens\tapi_prompt_tokens\tfallback_rate\tstatus\tdescription",
             text,
         )
-        self.assertNotIn("task_input_tokens\tcompressor_tokens\tfallback_rate", text)
+        self.assertNotIn("compressor_tokens", text)
 
     @staticmethod
     def _write_direct_compressor(base: Path, source: str) -> Path:
