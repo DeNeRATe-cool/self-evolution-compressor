@@ -328,7 +328,7 @@ cat >"${DST}/experiment_notes.md" <<'EOF'
 
 Write one before-card before editing and one after-card after keep/discard.
 
-Before-card fields: job name planned, mechanism family, prior evidence used, intended package change, expected effect on score and tokens, disconfirming signal.
+Before-card fields: job name planned, mechanism family, prior evidence used, trajectory evidence used, intended package change, expected effect on score and tokens, disconfirming signal.
 After-card fields: job name, complete result, keep/discard/crash decision, verdict on the expectation, new lesson, next implication, what not to repeat.
 
 Prefer completed full-split evidence over live partial metrics. Do not log private secrets or full task data.

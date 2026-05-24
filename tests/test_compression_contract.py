@@ -993,6 +993,14 @@ cat >/dev/null
         self.assertIn("Do not wait for a human-supplied method", text)
         self.assertNotIn("Choose one falsifiable mechanism hypothesis", text)
 
+    def test_program_guides_meta_agent_to_sample_historical_trajectories(self) -> None:
+        text = (REPO_ROOT / "program.md").read_text()
+        self.assertIn("sample trajectories from retained runs, failed runs, high-token runs, and near-miss runs", text)
+        self.assertIn("what history the task agent used", text)
+        self.assertIn("where the solve failed or recovered", text)
+        script = (REPO_ROOT / "create_compression_skill_exp.sh").read_text()
+        self.assertIn("trajectory evidence used", script)
+
     def test_program_documents_timeout_crash_and_git_semantics(self) -> None:
         text = (REPO_ROOT / "program.md").read_text()
         self.assertIn("## Timeout / Crash Handling", text)

@@ -82,38 +82,39 @@ Repeat this loop until interrupted, the target score is reached, or a real block
 2. Read `results.tsv` and `experiment_notes.md`.
 3. Identify the best retained `tasks/dev` run. Never compare across splits.
 4. Inspect concise evidence from completed jobs.
-5. Decide the next package change yourself. Do not wait for a human-supplied method and do not choose from a predefined method list; use the evidence to decide what code to change.
-6. Write a "Before" experiment card in `experiment_notes.md` that explains the intended code change, why it should improve the objective, and what result would disconfirm it.
-7. Edit only the active compressor package.
-8. Validate the package:
+5. When deciding the next package change, sample trajectories from retained runs, failed runs, high-token runs, and near-miss runs; compare what history the task agent used, what the compressor changed, and where the solve failed or recovered.
+6. Decide the next package change yourself. Do not wait for a human-supplied method and do not choose from a predefined method list; use the evidence to decide what code to change.
+7. Write a "Before" experiment card in `experiment_notes.md` that explains the intended code change, why it should improve the objective, and what result would disconfirm it.
+8. Edit only the active compressor package.
+9. Validate the package:
 
    ```bash
    uv run python scripts/validate_compressor.py benchmarks/spreadsheetbench/compressors/spreadsheetbench-compressor
    ```
 
-9. Run exactly one benchmark job:
+10. Run exactly one benchmark job:
 
    ```bash
    uv run python scripts/run_benchmark.py --tasks tasks/dev --job-name spreadsheetbench-dev-direct-<timestamp> --mode direct --benchmark spreadsheetbench
    ```
 
-10. Wait for the full split to finish. Failed, errored, or task-level timed-out tasks count as failed tasks; they do not cancel the experiment.
-11. Compare against the best retained run:
+11. Wait for the full split to finish. Failed, errored, or task-level timed-out tasks count as failed tasks; they do not cancel the experiment.
+12. Compare against the best retained run:
 
     ```bash
     uv run python scripts/compare_results.py jobs/<candidate> --best jobs/<best>
     ```
 
-12. Keep or discard the package change using the rules below.
-13. After the final keep/discard state is settled, rerun `compare_results.py` with metadata and append its `results_tsv_row` to `results.tsv`:
+13. Keep or discard the package change using the rules below.
+14. After the final keep/discard state is settled, rerun `compare_results.py` with metadata and append its `results_tsv_row` to `results.tsv`:
 
     ```bash
     uv run python scripts/compare_results.py jobs/<candidate> --best jobs/<best> --benchmark spreadsheetbench --split dev --mode direct --mechanism-family <family> --description "<job; intended change; main observation>"
     ```
 
-14. Write an "After" experiment card in `experiment_notes.md`.
-15. Update the short `Current Research State` section in `experiment_notes.md` so the next iteration can learn from completed evidence.
-16. Start the next experiment.
+15. Write an "After" experiment card in `experiment_notes.md`.
+16. Update the short `Current Research State` section in `experiment_notes.md` so the next iteration can learn from completed evidence.
+17. Start the next experiment.
 
 Run only one active experiment at a time. Do not launch another mechanism, cleanup run, or benchmark job until the current experiment has a complete result, a keep/discard decision, one `results.tsv` row, and an after-card.
 
