@@ -19,7 +19,7 @@ This directory is the work area. The starting compressor is intentionally minima
 - You may add, rewrite, rename, or remove package files when experiments justify it.
 - Do not preserve code or guidance just because it exists. Keep only behavior that earns its place in benchmark results.
 
-The only durable writable files outside the package are `results.tsv` and `experiment_notes.md`.
+The durable experiment state outside the package is limited to `results.tsv` and `experiment_notes.md`. Temporary one-off analysis commands or files are allowed when they help interpret completed jobs, but do not turn them into durable experiment artifacts.
 
 ## Read-Only Inputs
 
@@ -27,9 +27,10 @@ Use these as fixed context:
 
 - `program.md`
 - the active compressor package directory
-- latest job summaries, token ledgers, compression traces, and verifier results under `jobs/`
+- completed job summaries, token ledgers, compression traces, and verifier results under `jobs/`
+- By consulting the task agent to resolve the historical records/tracks of each data is an important method to improve the compressor.
 
-Treat `agent.py`, `context_compression/`, `scripts/`, `tests/`, Harbor tasks, verifiers, and benchmark data as black-box harness code, and do not read the content before you need to debug by reading the original black box script. Also, do not modify them during self-evolution. If a command shows a harness blocker, stop and report the blocker instead of patching around it in the compressor package.
+Treat `agent.py`, `context_compression/`, `scripts/`, `tests/`, Harbor tasks, verifiers, and benchmark data as fixed harness code. You may read harness files when needed to understand artifact formats or diagnose a blocker, but do not modify them during self-evolution. If the harness itself is blocked, report the blocker instead of patching around it in the compressor package.
 
 ## Fixed Interfaces
 
@@ -66,37 +67,36 @@ Use only two active task splits:
 - `tasks/dev` for formal self-evolution, comparison, keep/discard decisions, and `results.tsv` records.
 
 1. Confirm the active benchmark is `spreadsheetbench`.
-2. Read `results.tsv` if present and identify the best retained run for the same split without deleting, sorting, or rewriting any row.
-3. Read `experiment_notes.md` if present, then inspect and reflect over only concise evidence from the latest jobs: verifier failures, token ledgers, compression traces, and logged compressor package snapshots.
-4. Before editing, append a concise "Before experiment" note to `experiment_notes.md` with the chosen mechanism, prior evidence, hypothesis, and disconfirming signal.
-5. Explore and update one general compressor-package change. Early in the run, prefer diverse exploration over local polishing.
+2. Read `results.tsv` and `experiment_notes.md` if present. Identify the best retained run for the same split without deleting, sorting, or rewriting any row.
+3. Inspect concise evidence from completed jobs: verifier failures, token ledgers, sample solving history, compression traces, and logged compressor package snapshots.
+4. Choose one falsifiable hypothesis. It may involve multiple coordinated package edits, but all edits should serve the same mechanism idea.
+5. Append a concise "Before experiment" note to `experiment_notes.md` with the mechanism, prior evidence, hypothesis, and disconfirming signal.
 6. Edit only `benchmarks/spreadsheetbench/compressors/spreadsheetbench-compressor/`.
 7. Validate the compressor package:
    `uv run python scripts/validate_compressor.py benchmarks/spreadsheetbench/compressors/spreadsheetbench-compressor`
 8. Run the benchmark in direct-compressor mode with a unique job name:
    `uv run python scripts/run_benchmark.py --tasks tasks/<split> --job-name spreadsheetbench-<split>-direct-<timestamp> --mode direct --benchmark spreadsheetbench`
-9. Wait for the benchmark job to finish the full requested split. Individual task/trial failures are allowed and count as failed tasks in the final result; they do not invalidate the whole experiment.
-10. Compute the complete result for this run before making any keep/discard decision, including full `passed/total`, score, task input tokens, fallback rate, and the job name.
+9. Wait for the benchmark job to finish the full requested split. While the benchmark is running, avoid frequent model wakeups: prefer a shell-side wait/monitor or sleep for several minutes between checks, and only wake to inspect meaningful state changes or a terminal result. Failed, errored, or timed-out tasks count as failed tasks; they do not cancel the whole experiment.
+10. Compute the complete result before any keep/discard decision: full `passed/total`, score, task input tokens, fallback rate, and job name.
 11. Compare against the best retained run:
    `uv run python scripts/compare_results.py jobs/<candidate> --best jobs/<best>`
-12. Decide whether to keep or discard the change. On keep, commit only the active compressor package directory. On discard, revert only the active compressor package directory.
-13. Append exactly one row for the completed experiment to `results.tsv`.
-14. Append a concise "After experiment" note to `experiment_notes.md` with the job name, complete result, keep/discard decision, observed failure mode, experience/lesson, and next implication.
-15. Repeat the loop.
+12. Decide keep or discard. On keep, commit only the active compressor package directory. On discard, revert only the active compressor package directory.
+13. Append exactly one row to `results.tsv`, then append a concise "After experiment" note to `experiment_notes.md` with the job name, complete result, keep/discard decision, observed failure mode, experience/lesson, and next implication.
+14. Repeat the loop.
 
-### IMPORTANT
+### Loop Discipline
 
-Run only one active experiment at a time. An experiment starts when you choose a mechanism hypothesis and compressor-package change, and it is not finished until its benchmark job has run to completion, its complete `passed/total` result has been recorded in `results.tsv`, `experiment_notes.md` has been updated, and the compressor-package change has been kept(committed) or discarded.
+Run only one active experiment at a time. An experiment starts when you choose a hypothesis and edit the compressor package. It is not finished until the job has completed, full `passed/total` is known, `results.tsv` and `experiment_notes.md` are updated, and the package change has been kept or discarded.
 
 Do not launch multiple benchmark jobs for different mechanisms at once. Do not abandon the current experiment because early results look weak. Do not start the next experiment, cleanup experiment, or alternative mechanism until the current experiment is fully closed.
 
-The final `results.tsv` row is appended after keep/discard so `status` and `commit` are terminal, but the keep/discard decision must be based on the complete `passed/total` computed from the finished job.
-
 If infrastructure prevents the benchmark job from finishing the requested split at all, do not switch to a new mechanism. Recover the environment and rerun the same experiment, or report the blocker if recovery is impossible.
+
+During long-running benchmarks, do not spend model turns on tight polling. Use long wait intervals and compact status checks so request limits and context growth are reserved for analysis, final scoring, and the next hypothesis.
 
 ## Hypothesis Validation
 
-Each experiment may test a tweak or a different mechanism, but it must name one hypothesis. Before running it, write down what result would disconfirm the hypothesis. A failed experiment is useful when it rules out a mechanism family or clarifies when that family breaks.
+Each experiment may test a small tweak or a broad mechanism, but it must name one hypothesis. A hypothesis is about the intended compression behavior, not about limiting the code diff to one line.
 
 When practical, frame the run as a contrast: if mechanism A is wrong, what observation would favor mechanism B instead?
 
@@ -116,20 +116,18 @@ Never use `tasks/smoke` for keep/discard decisions, and never compare runs acros
 
 Keep a compressor-package change if:
 
-- success rate improves, or
-- success rate is within 1 percentage point of the best retained run and task-agent input tokens drop by at least 10%.
+- benchmark score improves, or
+- benchmark score is within 1 percentage point of the best retained run and task-agent input tokens drop by at least 10%.
 
 Discard a compressor-package change if:
 
-- success rate drops by more than 1 percentage point,
+- benchmark score drops by more than 1 percentage point,
 - token reduction is not meaningful,
 - fallback rate exceeds 20%,
 - compressor package validation fails,
 - the change hardcodes task IDs, exact answers, exact verifier outputs, or one-off sample strings.
 
 On keep, commit only the active compressor package directory. On discard, revert only the active compressor package directory and keep the run artifacts as learning signal.
-
-Do not keep or discard based on a partial early impression. Decide only after the benchmark job has finished the requested split and the full `passed/total` is available.
 
 Do not revert or rewrite `results.tsv` or `experiment_notes.md` when discarding a compressor change.
 
@@ -147,26 +145,18 @@ Use `mechanism_family` for the broad direction under test. Never delete, reorder
 
 ## Experiment Notes
 
-Keep `experiment_notes.md` as a concise append-only memory. Read it before choosing each new strategy. Append one "Before experiment" entry before editing the compressor and one "After experiment" entry after keep/discard. The after-entry must capture the observed failure mode, experience/lesson, and next implication. Prefer lessons from completed full-split jobs over live partial metrics. Do not log private secrets or full task data.
+Keep `experiment_notes.md` as a concise append-only memory. Read it before choosing each new strategy. Write one "Before experiment" entry before editing and one "After experiment" entry after keep/discard. Prefer lessons from completed full-split jobs over live partial metrics. Do not log private secrets or full task data.
 
 ## Exploration Guidance
 
 The initial compressor is not meant to be good. Treat it as a seed for self-evolution, not as a finished compression policy.
 
-Explore broad families of compressor implementations, for example:
+Use any academic, engineering, or cross-domain method that fits the fixed compressor contract. Useful idea sources include information retrieval, NLP, information theory, data mining, program analysis, database/query optimization, compiler pruning, heuristic search, bandits, cognitive task modeling, and spreadsheet-specific structure or formula reasoning. These are idea sources, not required categories.
 
-- semantic-selection: preserve meaning, relevance, entailment paths, or query/evidence similarity
-- statistical-ranking: use counts, lengths, rarity, variance, salience, or other data-science signals
-- hard-algorithmic-pruning: use deterministic budgets, sketches, deduplication, chunking, or search algorithms
-- conversation-state-modeling: model task progress, tool-use state, uncertainty, failures, and pending goals
-- adaptive-policy-learning: infer policies from past traces, retained runs, failed runs, or simple learned thresholds
-
-Do not assume any family is correct before measuring it. A useful iteration can add a new strategy, remove misleading code, split helpers into a new package file, delete a package file, or simplify the compressor after a bad result.
+Do not stay inside a familiar mechanism family when completed evidence suggests it is exhausted. Invent new families when justified by `results.tsv`, `experiment_notes.md`, task-agent trajectories, verifier failures, token ledgers, or compression traces.
 
 Improve one general hypothesis per iteration. The hypothesis should be about reusable compression behavior, not about one exact task sample.
 
 ## NEVER STOP
 
-NEVER STOP: Once the experiment loop has begun (after the initial setup), do NOT pause to ask the human if you should continue. Do NOT ask "should I keep going?" or "is this a good stopping point?". The human might be asleep, or gone from a computer and expects you to continue working indefinitely until you are manually stopped. You are autonomous. If you run out of ideas, think harder — read papers referenced in the code, re-read the in-scope files for new angles, try combining previous near-misses, try more radical architectural changes. The loop runs until the human interrupts you, period.
-
-As an example use case, a user might leave you running while they sleep. If each experiment takes you ~5 minutes then you can run approx 12/hour, for a total of about 100 over the duration of the average human sleep. The user then wakes up to experimental results, all completed by you while they slept!
+After the experiment loop begins, keep running until the human interrupts, the target score is reached, or a real blocker prevents progress. If you run out of ideas, read `experiment_notes.md` and completed job evidence again, then form a new hypothesis instead of asking whether to continue.

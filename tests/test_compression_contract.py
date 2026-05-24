@@ -657,7 +657,7 @@ def compress(payload: dict) -> dict:
         self.assertNotIn("COMPRESSOR_GENERATOR_SKILL_ROOT", env)
         self.assertNotIn("COMPRESSOR_GENERATED_PATH", env)
 
-    def test_compare_results_uses_success_and_task_input_tokens_without_compressor_tokens(self) -> None:
+    def test_compare_results_uses_score_and_task_input_tokens_without_compressor_tokens(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             candidate_task = root / "candidate" / "task__1"
@@ -699,6 +699,67 @@ def compress(payload: dict) -> dict:
         self.assertEqual(candidate["task_input_tokens"], 800)
         self.assertEqual(candidate["original_input_tokens"], 1000)
         self.assertEqual(candidate["saved_input_tokens"], 200)
+
+    def test_compare_results_counts_missing_rewards_as_failed_tasks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            passed_task = root / "candidate" / "task__passed"
+            errored_task = root / "candidate" / "task__errored"
+            (passed_task / "verifier").mkdir(parents=True)
+            (passed_task / "agent").mkdir()
+            (errored_task / "agent").mkdir(parents=True)
+            (passed_task / "verifier" / "reward.txt").write_text("1.0")
+            (passed_task / "agent" / "token_ledger.json").write_text(
+                json.dumps(
+                    {
+                        "calls": 1,
+                        "original_input_tokens": 100,
+                        "task_input_tokens": 80,
+                        "fallback_calls": 0,
+                    }
+                )
+            )
+
+            candidate = compare_results.summarize_job(root / "candidate")
+
+        self.assertEqual(candidate["passed"], "1/2")
+        self.assertEqual(candidate["score"], 0.5)
+
+    def test_compare_results_decision_matches_program_rules(self) -> None:
+        best = {
+            "score": 0.50,
+            "task_input_tokens": 1000,
+            "fallback_rate": 0.0,
+        }
+
+        self.assertEqual(
+            compare_results.decide(
+                {"score": 0.51, "task_input_tokens": 1100, "fallback_rate": 0.0},
+                best,
+            ),
+            "keep",
+        )
+        self.assertEqual(
+            compare_results.decide(
+                {"score": 0.49, "task_input_tokens": 900, "fallback_rate": 0.0},
+                best,
+            ),
+            "keep",
+        )
+        self.assertEqual(
+            compare_results.decide(
+                {"score": 0.48, "task_input_tokens": 900, "fallback_rate": 0.0},
+                best,
+            ),
+            "discard",
+        )
+        self.assertEqual(
+            compare_results.decide(
+                {"score": 0.60, "task_input_tokens": 800, "fallback_rate": 0.21},
+                best,
+            ),
+            "discard",
+        )
 
     def test_experiment_workspace_script_copies_only_direct_compressor_scripts(self) -> None:
         text = (REPO_ROOT / "create_compression_skill_exp.sh").read_text()

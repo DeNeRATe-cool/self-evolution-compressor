@@ -15,7 +15,8 @@ def _read_float(path: str) -> float:
 
 
 def summarize_job(job_dir: Path) -> dict:
-    rewards = [_read_float(path) for path in glob.glob(str(job_dir / "*__*" / "verifier" / "reward.txt"))]
+    task_dirs = [path for path in job_dir.glob("*__*") if path.is_dir()]
+    rewards = [_read_float(str(path / "verifier" / "reward.txt")) for path in task_dirs]
     ledgers = []
     for path in glob.glob(str(job_dir / "*__*" / "agent" / "token_ledger.json")):
         try:
