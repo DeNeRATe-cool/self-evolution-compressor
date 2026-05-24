@@ -273,6 +273,7 @@ else
 fi
 
 printf '%s\n' "${RESULTS_HEADER}" >"${DST}/results.tsv"
+mkdir -p "${DST}/memory"
 
 git -C "${DST}" add -A
 git -C "${DST}" -c user.name="compression-skill-exp" -c user.email="compression-skill-exp@example.invalid" \

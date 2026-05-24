@@ -161,6 +161,7 @@ cat >/dev/null
             self.assertTrue((exp_dir / "program.md").exists())
             self.assertTrue((exp_dir / "agent.py").exists())
             self.assertTrue((exp_dir / "benchmarks" / "demo" / "compressors" / "demo-compressor" / "compressor.py").exists())
+            self.assertTrue((exp_dir / "memory").is_dir())
             self.assertTrue((exp_dir / "tasks" / "smoke" / "one" / "task.toml").exists())
             self.assertEqual((exp_dir / "results.tsv").read_text().strip(), RESULTS_HEADER)
 
@@ -215,13 +216,25 @@ cat >/dev/null
 
     def test_program_keeps_agent_memory_policy_lightweight(self) -> None:
         text = (REPO_ROOT / "program.md").read_text()
-        self.assertIn("You may create lightweight notes or analysis files when useful", text)
+        self.assertIn("Use the workspace-root `memory/` directory for durable experiment memory", text)
         self.assertIn("Do not wait for a prescribed experiment-note schema", text)
+        self.assertIn("Do not store experiment memory under `.codex-isolated/`", text)
+        self.assertIn("## IMPORTANT", text)
+        self.assertIn("run and log the identity baseline", text)
+        self.assertIn("append exactly one row to `results.tsv`", text)
+        self.assertIn("missing `verifier/reward.txt` files count as reward `0`", text)
+        self.assertIn("commit the result row and any `memory/` updates", text)
 
     def test_readme_prompt_requires_historical_reflection(self) -> None:
         text = (REPO_ROOT / "README.md").read_text()
+        self.assertIn("IMPORTANT:", text)
+        self.assertIn("Use workspace-root memory/ for durable experiment memory", text)
+        self.assertIn("do not store experiment memory under .codex-isolated/", text)
         self.assertIn("inspect prior results.tsv rows, job artifacts, trajectories", text)
         self.assertIn("record failure modes and reusable lessons", text)
+        self.assertIn("run and log the identity baseline", text)
+        self.assertIn("Commit candidate compressor changes before a full dev run", text)
+        self.assertIn("Do not start the next compressor change while results.tsv, memory/", text)
 
 
 if __name__ == "__main__":

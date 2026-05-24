@@ -32,7 +32,19 @@ cd ~/Agent-lab/compression-evolve-lab/compression-skill-exp-spreadsheetbench-1
 Suggested prompt:
 
 ```text
-/goal Follow program.md as the binding specification. Evolve only the SpreadsheetBench compressor package. Own the smoke checks, benchmark runs, result comparison, append-only results.tsv logging, and any lightweight memory files you find useful; before each new change, inspect prior results.tsv rows, job artifacts, trajectories, verifier outputs, compression traces, and your own notes to record failure modes and reusable lessons. Keep the repository minimal, run one full tasks/dev experiment at a time, preserve benchmark score first, reduce task-agent input size second, and continue until score >= 0.80 or a real blocker prevents progress.
+/goal Follow program.md as the binding specification. Evolve only the SpreadsheetBench compressor package.
+
+IMPORTANT:
+- If results.tsv has no identity row, run and log the identity baseline before any compressor change.
+- Use workspace-root memory/ for durable experiment memory. Create it if missing; do not store experiment memory under .codex-isolated/ or inside the compressor package.
+- Before every new experiment, inspect prior results.tsv rows, job artifacts, trajectories, verifier outputs, compression traces, and memory/; record failure modes and reusable lessons.
+- Run one full tasks/dev experiment at a time. After every completed, failed, invalid, kept, or discarded dev job, append exactly one row to results.tsv.
+- Compute score over the full benchmark trial count, normally 500; missing verifier/reward.txt counts as reward 0.
+- Commit candidate compressor changes before a full dev run, use that exact commit in results.tsv, then commit the result row and any memory/ updates after the run.
+- Use status identity, keep, discard, invalid, or failed. If discarded, record the result and lesson first, then revert only the compressor package and commit the revert.
+- Do not start the next compressor change while results.tsv, memory/, or git status are inconsistent.
+
+Keep the repository minimal, preserve benchmark score first, reduce task-agent input size second, and continue until score >= 0.80 or a real blocker prevents progress.
 ```
 
 ## Minimal Contract

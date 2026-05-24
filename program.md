@@ -29,7 +29,18 @@ Use `results.tsv` as the only required ledger. It is append-only:
 commit	job	split	score	passed	total	api_prompt_tokens	status	description
 ```
 
-You may create lightweight notes or analysis files when useful. Do not wait for a prescribed experiment-note schema. Learn from completed runs, summarize what matters, and keep only memory that helps future decisions.
+Use the workspace-root `memory/` directory for durable experiment memory. Create it if missing. Keep failing mode and experience notes lightweight and agent-chosen. Do not wait for a prescribed experiment-note schema. Do not store experiment memory under `.codex-isolated/` or inside the compressor package.
+
+## IMPORTANT
+
+- If `results.tsv` has no identity row, run and log the identity baseline before the first compressor change.
+- Before every new experiment, read `results.tsv`, prior job artifacts, trajectories, verifier outputs, compression traces, and the durable notes in `memory/`.
+- After every full dev attempt, including failed, invalid, kept, or discarded jobs, append exactly one row to `results.tsv`.
+- `total` is the full benchmark trial count, normally `500`; missing `verifier/reward.txt` files count as reward `0`.
+- `status` must state the decision: `identity`, `keep`, `discard`, `invalid`, or `failed`.
+- The `commit` column must identify the exact compressor state used for that benchmark run. Commit candidate compressor changes before launching a full dev job, then commit the result row and any `memory/` updates after the job.
+- If a candidate is discarded, record the result and lesson first, then revert only the compressor package and commit that revert.
+- Do not start the next compressor change while `results.tsv`, `memory/`, or git status are inconsistent.
 
 ## Commands
 
@@ -60,20 +71,21 @@ Run the benchmark directly:
 ```bash
 COMPRESSOR_ROOT=benchmarks/spreadsheetbench/compressors/spreadsheetbench-compressor \
 COMPRESSOR_BENCHMARK=spreadsheetbench \
-uv run harbor run -p tasks/dev -n 20 --agent-import-path agent:AutoAgent -o jobs --job-name spreadsheetbench-dev-<timestamp>
+uv run harbor run -p tasks/dev -n 36 --agent-import-path agent:AutoAgent -o jobs --job-name spreadsheetbench-dev-<timestamp>
 ```
 
 Use `tasks/smoke` with `-n 1 -l 1` for quick checks when available.
 
 ## Evaluation Loop
 
-1. Inspect prior `results.tsv`, job artifacts, trajectories, verifier outputs, and compression traces.
-2. Decide the next compressor change yourself from evidence.
-3. Edit only the compressor package.
-4. Run the smoke check, then one full `tasks/dev` job.
-5. Compute score from `verifier/reward.txt` files and prompt tokens from `agent/trajectory.json`.
-6. Append exactly one row to `results.tsv`.
-7. Keep the compressor if score improves, or if score is effectively tied and prompt tokens drop meaningfully. Otherwise revert only the compressor package.
+1. Follow the `IMPORTANT` rules above.
+2. Inspect prior `results.tsv`, job artifacts, trajectories, verifier outputs, compression traces, and `memory/`.
+3. Decide the next compressor change yourself from evidence.
+4. Edit only the compressor package.
+5. Run the smoke check, then one full `tasks/dev` job.
+6. Compute score from `verifier/reward.txt` files and prompt tokens from `agent/trajectory.json`.
+7. Append exactly one row to `results.tsv`, update useful `memory/` notes, and commit the ledger state.
+8. Keep the compressor if score improves, or if score is effectively tied and prompt tokens drop meaningfully. Otherwise revert only the compressor package.
 
 Run one experiment at a time. During long jobs, avoid tight polling; wait on shell-side progress and wake only for meaningful updates or final results.
 
