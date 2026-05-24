@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import subprocess
@@ -741,6 +742,24 @@ def compress(payload: dict) -> dict:
             "abc1234\tspreadsheetbench\tdev\tdirect\tprobe\t1.0\t1/1\t800\t1000\t200\t777\t0.0\tkeep\tjob=probe with tab",
         )
 
+    def test_compare_results_can_emit_crash_rows(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate = Path(tmp) / "missing-job"
+            argv = [
+                "compare_results.py",
+                str(candidate),
+                "--status-override",
+                "crash",
+                "--description",
+                "job failed before comparable artifacts",
+            ]
+            with mock.patch.object(sys, "argv", argv), mock.patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                self.assertEqual(compare_results.main(), 0)
+
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(result["status"], "crash")
+        self.assertIn("\tcrash\tjob failed before comparable artifacts", result["results_tsv_row"])
+
     def test_compare_results_counts_missing_rewards_as_failed_tasks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -967,6 +986,20 @@ cat >/dev/null
             text,
         )
         self.assertNotIn("compressor_tokens", text)
+
+    def test_program_leaves_code_evolution_choice_to_meta_agent(self) -> None:
+        text = (REPO_ROOT / "program.md").read_text()
+        self.assertIn("Decide the next package change yourself", text)
+        self.assertIn("Do not wait for a human-supplied method", text)
+        self.assertNotIn("Choose one falsifiable mechanism hypothesis", text)
+
+    def test_program_documents_timeout_crash_and_git_semantics(self) -> None:
+        text = (REPO_ROOT / "program.md").read_text()
+        self.assertIn("## Timeout / Crash Handling", text)
+        self.assertIn("run.log", text)
+        self.assertIn("status `crash`", text)
+        self.assertIn("commit only after the completed result qualifies as keep", text)
+        self.assertIn("On discard, revert only the active compressor package", text)
 
     @staticmethod
     def _write_direct_compressor(base: Path, source: str) -> Path:

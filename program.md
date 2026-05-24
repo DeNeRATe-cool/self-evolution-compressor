@@ -82,8 +82,8 @@ Repeat this loop until interrupted, the target score is reached, or a real block
 2. Read `results.tsv` and `experiment_notes.md`.
 3. Identify the best retained `tasks/dev` run. Never compare across splits.
 4. Inspect concise evidence from completed jobs.
-5. Choose one falsifiable mechanism hypothesis.
-6. Write a "Before" experiment card in `experiment_notes.md`.
+5. Decide the next package change yourself. Do not wait for a human-supplied method and do not choose from a predefined method list; use the evidence to decide what code to change.
+6. Write a "Before" experiment card in `experiment_notes.md` that explains the intended code change, why it should improve the objective, and what result would disconfirm it.
 7. Edit only the active compressor package.
 8. Validate the package:
 
@@ -97,7 +97,7 @@ Repeat this loop until interrupted, the target score is reached, or a real block
    uv run python scripts/run_benchmark.py --tasks tasks/dev --job-name spreadsheetbench-dev-direct-<timestamp> --mode direct --benchmark spreadsheetbench
    ```
 
-10. Wait for the full split to finish. Failed, errored, or timed-out tasks count as failed tasks; they do not cancel the experiment.
+10. Wait for the full split to finish. Failed, errored, or task-level timed-out tasks count as failed tasks; they do not cancel the experiment.
 11. Compare against the best retained run:
 
     ```bash
@@ -108,7 +108,7 @@ Repeat this loop until interrupted, the target score is reached, or a real block
 13. After the final keep/discard state is settled, rerun `compare_results.py` with metadata and append its `results_tsv_row` to `results.tsv`:
 
     ```bash
-    uv run python scripts/compare_results.py jobs/<candidate> --best jobs/<best> --benchmark spreadsheetbench --split dev --mode direct --mechanism-family <family> --description "<job; hypothesis; main observation>"
+    uv run python scripts/compare_results.py jobs/<candidate> --best jobs/<best> --benchmark spreadsheetbench --split dev --mode direct --mechanism-family <family> --description "<job; intended change; main observation>"
     ```
 
 14. Write an "After" experiment card in `experiment_notes.md`.
@@ -117,7 +117,22 @@ Repeat this loop until interrupted, the target score is reached, or a real block
 
 Run only one active experiment at a time. Do not launch another mechanism, cleanup run, or benchmark job until the current experiment has a complete result, a keep/discard decision, one `results.tsv` row, and an after-card.
 
-During long-running benchmarks, avoid tight model polling. Use shell-side waiting or long sleep intervals, and wake only for meaningful state changes or final results.
+During long-running benchmarks, avoid tight model polling. `scripts/run_benchmark.py` writes benchmark output to `run.log`; use shell-side waiting or long sleep intervals, and wake only for meaningful state changes or final results.
+
+## Timeout / Crash Handling
+
+Treat task-level failures, verifier failures, and Harbor task timeouts as completed failed tasks when the benchmark job itself finishes and produces comparable artifacts.
+
+Treat the experiment as a crash if the whole benchmark process exits non-zero before producing comparable artifacts, the job cannot be summarized, or the process appears hung with no `run.log` or job-directory progress for at least 30 minutes.
+
+For a crash:
+
+1. Inspect only the concise failure evidence needed to classify it, usually `tail -n 50 run.log` plus the relevant job directory if one exists.
+2. If the failure is a trivial implementation mistake inside the compressor package, fix it and rerun the same experiment once.
+3. If the same experiment still crashes, or the crash reflects the idea itself, stop retrying that idea.
+4. Revert only the active compressor package to its pre-experiment state.
+5. Record one `results.tsv` row with status `crash`. If comparable job artifacts exist, use `compare_results.py`; otherwise run it on the attempted job path with `--status-override crash` and a description of the failure.
+6. Write an after-card that names the crash mode and what not to repeat.
 
 ## Keep / Discard Rules
 
@@ -136,7 +151,15 @@ Discard the package change if:
 - validation fails,
 - the change violates the compressor contract.
 
-On keep, commit only the active compressor package. On discard, revert only the active compressor package. Never revert or rewrite `results.tsv` or `experiment_notes.md` when discarding a compressor change.
+Git semantics:
+
+- Before editing, know the current clean package state so you can return to it.
+- During an experiment, package edits are provisional.
+- On keep, commit only after the completed result qualifies as keep, and commit only the active compressor package.
+- On discard, revert only the active compressor package to its pre-experiment state.
+- On crash, follow the crash handling rules, then revert only the active compressor package unless the crash was fixed and the rerun completed.
+
+Never revert or rewrite `results.tsv` or `experiment_notes.md` when discarding or crashing an experiment.
 
 ## Results Log
 
@@ -166,7 +189,8 @@ Each before-card must include:
 - job name planned
 - mechanism family
 - prior evidence used
-- hypothesis
+- intended package change
+- expected effect on score and tokens
 - disconfirming signal
 
 Each after-card must include:
@@ -174,7 +198,7 @@ Each after-card must include:
 - job name
 - complete result
 - keep/discard decision
-- verdict on the hypothesis
+- verdict on the expectation
 - new lesson
 - next implication
 - what not to repeat

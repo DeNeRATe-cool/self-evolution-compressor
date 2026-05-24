@@ -135,10 +135,11 @@ def main() -> int:
     parser.add_argument("--mode", default="direct")
     parser.add_argument("--mechanism-family", default="unknown")
     parser.add_argument("--description", default=None)
+    parser.add_argument("--status-override", choices=["keep", "discard", "crash"], default=None)
     args = parser.parse_args()
     candidate = summarize_job(args.candidate)
     best = summarize_job(args.best) if args.best else candidate
-    candidate["status"] = decide(candidate, best)
+    candidate["status"] = args.status_override or decide(candidate, best)
     metadata = {
         "commit": args.commit or _git_short_head(),
         "benchmark": args.benchmark,
