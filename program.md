@@ -37,6 +37,7 @@ Use the workspace-root `memory/` directory for durable experiment memory. Create
 - Before every new experiment, read `results.tsv`, prior job artifacts, trajectories, verifier outputs, compression traces, and the durable notes in `memory/`.
 - After every full dev attempt, including failed, invalid, kept, or discarded jobs, append exactly one row to `results.tsv`.
 - `total` is the full benchmark trial count, normally `500`; missing `verifier/reward.txt` files count as reward `0`.
+- Run full dev jobs with `--max-retries 3`. After retries finish, inspect `result.json` and reward files. If `n_errored_trials` or missing rewards still exceed `5%` of `total` (more than `25` of `500`), mark that row `invalid`, summarize the error modes in `memory/`, and rerun the same commit before comparing or changing the compressor. If the same commit repeatedly exceeds this threshold, stop as a real blocker.
 - `status` must state the decision: `identity`, `keep`, `discard`, `invalid`, or `failed`.
 - The `commit` column must identify the exact compressor state used for that benchmark run. Commit candidate compressor changes before launching a full dev job, then commit the result row and any `memory/` updates after the job.
 - If a candidate is discarded, record the result and lesson first, then revert only the compressor package and commit that revert.
@@ -71,7 +72,8 @@ Run the benchmark directly:
 ```bash
 COMPRESSOR_ROOT=benchmarks/spreadsheetbench/compressors/spreadsheetbench-compressor \
 COMPRESSOR_BENCHMARK=spreadsheetbench \
-uv run harbor run -p tasks/dev -n 36 --agent-import-path agent:AutoAgent -o jobs --job-name spreadsheetbench-dev-<timestamp>
+uv run harbor run -p tasks/dev -n 20 --max-retries 3 \
+  --agent-import-path agent:AutoAgent -o jobs --job-name spreadsheetbench-dev-<timestamp>
 ```
 
 Use `tasks/smoke` with `-n 1 -l 1` for quick checks when available.

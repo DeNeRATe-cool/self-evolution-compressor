@@ -327,6 +327,7 @@ PY
       -p tasks/smoke \
       -n 1 \
       -l 1 \
+      --max-retries 3 \
       --agent-import-path agent:AutoAgent \
       -o jobs \
       --job-name "server-smoke-${BENCHMARK}-${EXP_ID}"

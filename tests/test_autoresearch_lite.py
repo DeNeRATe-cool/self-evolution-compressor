@@ -180,6 +180,7 @@ cat >/dev/null
     def test_sync_server_smoke_uses_raw_commands(self) -> None:
         text = (REPO_ROOT / "sync_server_experiment.sh").read_text()
         self.assertIn("--agent-import-path agent:AutoAgent", text)
+        self.assertIn("--max-retries 3", text)
         self.assertIn("COMPRESSOR_ROOT", text)
         self.assertIn("module.compress(payload)", text)
         self.assertNotIn("scripts/validate_" + "compressor.py", text)
@@ -223,6 +224,9 @@ cat >/dev/null
         self.assertIn("run and log the identity baseline", text)
         self.assertIn("append exactly one row to `results.tsv`", text)
         self.assertIn("missing `verifier/reward.txt` files count as reward `0`", text)
+        self.assertIn("--max-retries 3", text)
+        self.assertIn("If `n_errored_trials` or missing rewards still exceed `5%`", text)
+        self.assertIn("rerun the same commit before comparing", text)
         self.assertIn("commit the result row and any `memory/` updates", text)
 
     def test_readme_prompt_requires_historical_reflection(self) -> None:
@@ -233,6 +237,9 @@ cat >/dev/null
         self.assertIn("inspect prior results.tsv rows, job artifacts, trajectories", text)
         self.assertIn("record failure modes and reusable lessons", text)
         self.assertIn("run and log the identity baseline", text)
+        self.assertIn("--max-retries 3", text)
+        self.assertIn("If n_errored_trials or missing rewards still exceed 5% of total", text)
+        self.assertIn("rerun the same commit before comparing", text)
         self.assertIn("Commit candidate compressor changes before a full dev run", text)
         self.assertIn("Do not start the next compressor change while results.tsv, memory/", text)
 
